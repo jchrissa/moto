@@ -1100,8 +1100,17 @@ small{color:var(--dim)}
       $("btn-disconnect").disabled = false;
       log("Prêt. Lancer un échantillon de télémétrie puis un balayage.", "info");
     } catch (e) {
-      log("Échec de connexion : " + e.message, "err");
-      setConnStatus("Échec de connexion : " + e.message, false);
+      var nom = (e && e.name) ? e.name : "Erreur";
+      var msg = (e && e.message) ? e.message : "";
+      var explication = {
+        "NotFoundError": "appareil introuvable ou hors de portée",
+        "NetworkError": "échec GATT — l'OBDLink CX est peut-être déjà connecté à iOS (Réglages → Bluetooth). L'oublier puis réessayer",
+        "GattConnectionError": "liaison GATT refusée",
+        "NotSupportedError": "opération non supportée par Bluefy",
+        "SecurityError": "permission Bluetooth refusée"
+      }[nom] || msg;
+      log("Échec de connexion : " + nom + (explication ? " — " + explication : ""), "err");
+      setConnStatus("Échec : " + explication, false);
     }
   }
   async function initAdapter() {
