@@ -655,7 +655,7 @@ small{color:var(--dim)}
   }
 
   /* ------------------------- état global ------------------------- */
-  var conn = { device: null, server: null, tx: null, rx: null };
+  var conn = { device: null, server: null, tx: null, rx: null, natif: null, svcUuid: null, txUuid: null, rxUuid: null };
   var transport = new Transport();
   var kwpClient = new KwpClient(transport);
   var teleState = { valeurs: {} };
@@ -759,6 +759,7 @@ small{color:var(--dim)}
   Transport.prototype.clear = function () { this.queue.length = 0; };
 
   async function writeBytes(bytes) {
+    if (conn.natif) { await conn.natif.write(conn.svcUuid, conn.rxUuid, bytes); return; }
     if (!conn.rx) throw new Error("non connecté");
     // ⚠️ MESURÉ sur l'OBDLink CX via Bluefy : writeValue échoue (« value's length is
     // invalid » / CBATTErrorDomain 13) alors que writeValueWithoutResponse passe
@@ -1074,6 +1075,7 @@ small{color:var(--dim)}
 
   /* ------------------------- connexion BLE ------------------------- */
   async function connecter() {
+    if (typeof window.BleAdapter !== "undefined") { await connecterNatif(); return; }
     if (!("bluetooth" in navigator)) { setConnStatus("Web Bluetooth indisponible — utiliser Bluefy", false); log("Web Bluetooth indisponible dans ce navigateur", "err"); return; }
     log("Recherche de l'OBDLink CX…");
     try {
@@ -1150,6 +1152,34 @@ small{color:var(--dim)}
       setConnStatus("Échec : " + explication, false);
     }
   }
+  async function connecterNatif() {
+    log("Recherche de l'OBDLink CX (BLE natif)…");
+    try {
+      var adapter = window.BleAdapter.create();
+      conn.natif = adapter;
+      var infos = await adapter.connect(onDisconnect);
+      var uart = await adapter.discover();
+      if (!uart) throw new Error("service UART non trouvé (FFF0 attendu)");
+      conn.svcUuid = uart.service;
+      conn.txUuid = uart.tx;
+      conn.rxUuid = uart.rx;
+      log("Service UART choisi : " + uart.service + " (TX=" + uart.tx + ", RX=" + uart.rx + ")");
+      await adapter.startNotify(uart.service, uart.tx, function (bytes) {
+        transport.onData(bytes);
+      });
+      log("Notifications actives. Initialisation CAN…");
+      await initAdapter();
+      setConnStatus("Connecté — " + (infos.name || "OBDLink CX") + " — CAN 11 bits 500 kbps", true);
+      $("btn-connect").disabled = true;
+      $("btn-disconnect").disabled = false;
+      log("Prêt. Lancer un échantillon de télémétrie puis un balayage.", "info");
+    } catch (e) {
+      var nom = (e && e.name) ? e.name : "Erreur";
+      var msg = (e && e.message) ? e.message : "";
+      log("Échec de connexion : " + nom + (msg ? " — " + msg : ""), "err");
+      setConnStatus("Échec : " + (msg || nom), false);
+    }
+  }
   async function initAdapter() {
     await sendAT("AT Z", 3500).catch(function () {});
     await delay(200);
@@ -1165,14 +1195,15 @@ small{color:var(--dim)}
     log("Init : STP 21 (CAN brut 11 bits 500 kbps), ID 0x7C0 inline, timeout réponse ~400 ms");
   }
   function onDisconnect() {
-    conn = { device: null, server: null, tx: null, rx: null };
+    conn = { device: null, server: null, tx: null, rx: null, natif: null, svcUuid: null, txUuid: null, rxUuid: null };
     setConnStatus("Déconnecté", false);
     $("btn-connect").disabled = false;
     $("btn-disconnect").disabled = true;
     log("Déconnexion du dongle", "warn");
   }
   async function deconnecter() {
-    try { if (conn.device && conn.device.gatt.connected) conn.device.gatt.disconnect(); } catch (e) {}
+    if (conn.natif) { try { await conn.natif.disconnect(); } catch (e) {} }
+    else { try { if (conn.device && conn.device.gatt.connected) conn.device.gatt.disconnect(); } catch (e) {} }
     onDisconnect();
   }
 
