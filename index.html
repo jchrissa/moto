@@ -625,34 +625,34 @@ small{color:var(--dim)}
 
   var SERVICE_CANDIDATES = [
     //: ⚠️ FFF0 = l'UART réel de l'OBDLink CX (mesuré sur l'inventaire GATT :
-    //: FFF1 = notify (TX), FFF2 = write/wr (RX)). Bluefy renvoie les UUID COURTS
-    //: (« fff0 »), pas la forme 128 bits — d'où les deux formes pour chaque candidat.
-    "fff0",
+    //: FFF1 = notify (TX), FFF2 = write/wr (RX)). Forme 128 bits uniquement :
+    //: `optionalServices` exige des UUID valides (les formes courtes font échouer
+    //: requestDevice sur Chrome). La comparaison passe par uuidCourte().
     "0000fff0-0000-1000-8000-00805f9b34fb",
     "49535343-fe7d-4ae5-8fa9-9fafd205e455",
     "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
     "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
-    "ffe0",
     "0000ffe0-0000-1000-8000-00805f9b34fb"
   ];
   var TX_CANDIDATES = [
-    "fff1",
     "0000fff1-0000-1000-8000-00805f9b34fb",
     "49535343-1e4d-4bd9-ba61-23c647249616",
     "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f",
     "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
-    "ffe1",
     "0000ffe1-0000-1000-8000-00805f9b34fb"
   ];
   var RX_CANDIDATES = [
-    "fff2",
     "0000fff2-0000-1000-8000-00805f9b34fb",
     "49535343-8841-43f4-a8d4-ecbe34729bb3",
     "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f",
     "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
-    "ffe1",
     "0000ffe1-0000-1000-8000-00805f9b34fb"
   ];
+  function uuidCourte(u) {
+    var s = String(u).toLowerCase();
+    var m = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.exec(s);
+    return m ? m[1] : s;
+  }
 
   /* ------------------------- état global ------------------------- */
   var conn = { device: null, server: null, tx: null, rx: null };
@@ -1116,7 +1116,7 @@ small{color:var(--dim)}
           }
         }
         if (txc && rxc) {
-          var isKnown = SERVICE_CANDIDATES.indexOf(svc.uuid.toLowerCase()) >= 0;
+          var isKnown = SERVICE_CANDIDATES.some(function (c) { return uuidCourte(c) === uuidCourte(svc.uuid); });
           if (!best || isKnown) best = { svc: svc, tx: txc, rx: rxc };
           if (isKnown) break;
         }
