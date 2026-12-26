@@ -780,10 +780,10 @@ small{color:var(--dim)}
   }
   async function sendRaw(hexStr) {
     transport.clear();
-    // ⚠️ Compact, SANS espaces : la trame CAN fait 8 octets = 16 caractères hex (17 avec
-    // le \r), sous les ~20 octets utiles de l'ATT MTU par défaut. Avec les espaces, 24
-    // octets dépassent et Bluefy/iOS répond « value's length is invalid » (CBATTErrorDomain 13).
-    await writeBytes(asciiBytes(hexStr.replace(/\s+/g, "") + "\r"));
+    // ⚠️ L'identifiant est envoyé EN TÊTE (7C0) : sur ce dongle `AT SH 7C0` renvoie « ? »,
+    // mais l'ELM327 accepte un ID inline quand les en-têtes sont actifs (AT H1).
+    // Hex compact : « 7C0 F103221102000000 » = 21 octets.
+    await writeBytes(asciiBytes("7C0 " + hexStr.replace(/\s+/g, "") + "\r"));
   }
   function parseCanLine(line) {
     if (line == null) return null;
@@ -1160,8 +1160,9 @@ small{color:var(--dim)}
     await sendAT("AT AL", 1500);
     await sendAT("AT ST 64", 1500);
     await sendAT("STP 21", 2000);
-    await sendAT("AT SH 7C0", 1500);
-    log("Init : STP 21 (CAN brut 11 bits 500 kbps), header 0x7C0, timeout réponse ~400 ms");
+    // Pas de `AT SH 7C0` : ce dongle renvoie « ? ». L'ID est envoyé en tête de chaque
+    // trame (voir sendRaw) — l'ELM327 accepte l'ID inline quand `AT H1` est actif.
+    log("Init : STP 21 (CAN brut 11 bits 500 kbps), ID 0x7C0 inline, timeout réponse ~400 ms");
   }
   function onDisconnect() {
     conn = { device: null, server: null, tx: null, rx: null };
