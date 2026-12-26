@@ -762,6 +762,8 @@ small{color:var(--dim)}
     transport.clear();
     await writeBytes(asciiBytes(cmd + "\r"));
     var lines = await transport.readPrompt(timeoutMs || 1600);
+    if (lines.length) log("AT " + cmd + " → " + lines.slice(0, 6).join(" | "), "rx");
+    else log("AT " + cmd + " → (aucune réponse)", "warn");
     return lines;
   }
   async function sendRaw(hexStr) {
