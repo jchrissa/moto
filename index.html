@@ -1,0 +1,2006 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Energica Eva Ribelle — Tableau de bord VCU</title>
+<style>
+:root{
+  --bg:#0c1017; --panel:#141b26; --panel2:#1b2432; --border:#263244;
+  --text:#dbe4f0; --dim:#8392a7; --accent:#ffb000; --accent2:#2f81f7;
+  --ok:#3fb950; --warn:#d29922; --err:#f85149; --info:#58a6ff;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:20;background:rgba(12,16,23,.95);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--border);padding:10px 12px}
+header h1{font-size:16px;margin:0;display:flex;align-items:center;gap:8px}
+header .dot{width:10px;height:10px;border-radius:50%;background:#555;flex:0 0 auto}
+header .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+header .sub{font-size:11px;color:var(--dim);margin-top:2px}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 10px 0}
+nav button{flex:0 0 auto;background:var(--panel);border:1px solid var(--border);color:var(--dim);
+  border-radius:8px 8px 0 0;padding:8px 14px;font-size:13px;border-bottom:none}
+nav button.active{background:var(--panel2);color:var(--text);border-color:var(--accent)}
+main{padding:12px;max-width:980px;margin:0 auto}
+section{display:none}
+section.active{display:block}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 8px;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+.card h3{font-size:13px;margin:10px 0 6px;color:var(--text)}
+button.btn{background:var(--accent2);border:0;color:#fff;border-radius:8px;padding:10px 14px;font-size:14px;font-weight:600;cursor:pointer}
+button.btn:disabled{opacity:.5}
+button.btn.ghost{background:var(--panel2);border:1px solid var(--border);color:var(--text)}
+button.btn.danger{background:var(--err)}
+button.btn.gold{background:var(--accent);color:#171008}
+input[type=text],input[type=number],select{background:#0a0f16;border:1px solid var(--border);color:var(--text);
+  border-radius:8px;padding:9px 10px;font-size:14px;width:100%}
+label{font-size:12px;color:var(--dim)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mono{font-family:var(--mono)}
+.dim{color:var(--dim)}
+.ok{color:var(--ok)} .err{color:var(--err)} .warn{color:var(--warn)} .info{color:var(--info)}
+#log{background:#080b10;border:1px solid var(--border);border-radius:10px;padding:8px;height:260px;
+  overflow-y:auto;font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;word-break:break-all}
+#log .tx{color:#79c0ff} #log .rx{color:#7ee787} #log .warn{color:var(--warn)} #log .err{color:var(--err)}
+.tele-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tile{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+.tile .k{font-size:11px;color:var(--dim)}
+.tile .v{font-size:18px;font-weight:700;font-family:var(--mono)}
+.tile .u{font-size:10px;color:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel2);color:var(--dim);font-weight:600;font-size:11px}
+tr.mod td{background:rgba(255,176,0,.07)}
+.badge{display:inline-block;padding:1px 7px;border-radius:6px;font-size:10.5px;font-weight:700}
+.badge.lu{background:rgba(63,185,80,.15);color:var(--ok)}
+.badge.err{background:rgba(248,81,73,.15);color:var(--err)}
+.badge.warn{background:rgba(210,153,34,.15);color:var(--warn)}
+.write-card{border-left:3px solid var(--border)}
+.write-card.modifiable{border-left-color:var(--accent)}
+.wlist{display:flex;flex-direction:column;gap:10px}
+details{font-size:12.5px}
+summary{cursor:pointer;color:var(--warn);font-size:12px}
+.gate-line{font-size:12.5px;padding:2px 0;border-bottom:1px dashed var(--border)}
+.gate-line .st{font-family:var(--mono);font-weight:700}
+.banner{background:rgba(210,153,34,.12);border:1px solid var(--warn);border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
+.banner b{color:var(--warn)}
+small{color:var(--dim)}
+.spacer{height:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="dot" id="conn-dot"></span> Energica Eva Ribelle — VCU</h1>
+  <div class="sub" id="conn-status">Non connecté — OBDLink CX (BLE)</div>
+  <nav id="tabs">
+    <button data-tab="connect" class="active">Connexion</button>
+    <button data-tab="telemetry">Télémétrie</button>
+    <button data-tab="sweep">Balayage</button>
+    <button data-tab="write">Écriture</button>
+    <button data-tab="log">Journal</button>
+  </nav>
+</header>
+
+<main>
+  <!-- CONNEXION -->
+  <section id="sec-connect" class="active">
+    <div class="banner">
+      <b>⚠️ Des écritures ont déjà été exécutées sur cette moto</b> (journal d'audit
+      <span class="mono">audit_ecritures.jsonl</span> : TORQUE_LIMIT, MAPn_TORQUE/PWR,
+      REGEN_MAPn_TRQ, SPEED_LIMIT_*, SPEED_ODO_FINALGEAR). Le séquencement reste néanmoins
+      sans preuve sur <b>Eva Ribelle 2024 (EMCE)</b> — le canal de diagnostic n'y a jamais été
+      capturé. Moto <b>à l'arrêt, sur béquille, hors charge</b>.
+    </div>
+    <div class="card">
+      <h2>Connexion Bluetooth</h2>
+      <p class="dim">⚠️ <b>Bluefy exige une page servie en HTTPS</b> pour activer Web Bluetooth :
+      un fichier local ou <span class="mono">http://</span> ne suffit pas. Héberger
+      <b>energica.html</b> sur Netlify Drop, GitHub Pages ou un tunnel cloudflared, puis ouvrir
+      l'URL <span class="mono">https://…</span> dans Bluefy.</p>
+      <p class="dim">Branchez l'OBDLink CX sur la prise diagnostic de la moto (CAN 11 bits, 500 kbps).
+      Le dongle doit être visible (LED qui clignote) et ne doit PAS être appairé au niveau du réglage iOS
+      — Bluefy s'en charge directement.</p>
+      <div class="row">
+        <button class="btn" id="btn-connect">Connecter l'OBDLink CX</button>
+        <button class="btn ghost" id="btn-disconnect" disabled>Déconnecter</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="mono dim" id="conn-detail"></div>
+    </div>
+    <div class="card">
+      <h2>Mise en route</h2>
+      <ol class="dim" style="font-size:13px">
+        <li>Mettre la moto sur béquille, contact coupé ou en « veille » (le bus CAN doit être vivant).</li>
+        <li>Connecter puis lancer <b>Télémétrie → Échantillonner</b> pour voir si le bus répond.</li>
+        <li>Si le bus est muet : vérifier le câblage de la prise (broches 6 = CAN-H, 14 = CAN-L),
+            puis <b>Balayage → Sonder le canal</b>.</li>
+        <li>Pour modifier un paramètre : d'abord <b>Balayer</b> (la garde de table et la valeur
+            actuelle viennent de la moto), puis onglet <b>Écriture</b>.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- TÉLÉMÉTRIE -->
+  <section id="sec-telemetry">
+    <div class="card">
+      <h2>Télémétrie — trames de diffusion</h2>
+      <div class="row">
+        <button class="btn gold" id="btn-sample">Échantillonner (~1,5 s)</button>
+        <label><input type="checkbox" id="chk-auto"> auto (toutes les 5 s)</label>
+      </div>
+      <div class="spacer"></div>
+      <div class="tele-grid" id="tele-grid"></div>
+    </div>
+    <div class="card">
+      <h2>Préconditions véhicule (avant écriture)</h2>
+      <div id="gate-box" class="dim">Pas encore d'échantillon de télémétrie.</div>
+    </div>
+    <div class="card">
+      <h2>Bridage — les plafonds écrits contre le réel</h2>
+      <div class="row">
+        <button class="btn ghost" id="btn-reset-pics">Réinitialiser les pics</button>
+      </div>
+      <div class="spacer"></div>
+      <div id="bridage-box" class="mono" style="font-size:12.5px"></div>
+    </div>
+    <div class="card">
+      <h2>Enregistrement de route</h2>
+      <p class="dim" style="font-size:12.5px">Enregistre un échantillon décodé (~10 Hz) pendant le roulage et calcule les stats :
+      Vmax, régime max, couple max, puissance électrique max (−U×I), distance, 0→100 km/h.
+      Exportable en JSON. ⚠️ Écoute pure : rien n'est émis.</p>
+      <div class="row">
+        <button class="btn" id="btn-rec-start">Démarrer</button>
+        <button class="btn danger" id="btn-rec-stop" disabled>Arrêter</button>
+        <button class="btn ghost" id="btn-rec-export">Exporter (JSON)</button>
+      </div>
+      <div class="spacer"></div>
+      <div id="rec-stats" class="mono" style="font-size:12.5px"></div>
+    </div>
+  </section>
+
+  <!-- BALAYAGE -->
+  <section id="sec-sweep">
+    <div class="banner">
+      Le balayage lit les <b>277 paramètres</b> du VCU (A9 puis A8). Le type de table arrive en
+      dernier : les noms affichés sont renommés après coup avec la table que la moto a annoncée.
+      Sans balayage, aucune écriture n'est possible.
+    </div>
+    <div class="card">
+      <h2>Balayage des paramètres</h2>
+      <div class="row">
+        <button class="btn" id="btn-sweep">Balayer les 277 paramètres</button>
+        <button class="btn ghost" id="btn-probe">Sonder le canal</button>
+        <button class="btn ghost" id="btn-sweep-stop" disabled>Arrêter</button>
+      </div>
+      <div class="spacer"></div>
+      <div id="sweep-progress" class="mono dim"></div>
+      <div id="table-guard" class="mono" style="font-size:12.5px"></div>
+    </div>
+    <div class="card">
+      <h2>Résultats</h2>
+      <div class="row"><input type="text" id="sweep-search" placeholder="Filtrer (nom, index, micro…)"></div>
+      <div class="spacer"></div>
+      <div id="sweep-summary" class="dim" style="font-size:12px"></div>
+      <div style="overflow-x:auto"><table id="sweep-table"><thead>
+        <tr><th>Idx</th><th>µC</th><th>Nom</th><th>Type</th><th>Valeur</th><th>Hex</th><th>Statut</th></tr>
+      </thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ÉCRITURE -->
+  <section id="sec-write">
+    <div class="banner">
+      <b>Palier 2 — écriture EEPROM.</b> Séquence : session <span class="mono">10 81</span> →
+      lecture avant (compare-and-swap) → <span class="mono">27 01</span> graine →
+      <span class="mono">27 02</span> clé → <span class="mono">2E</span> écriture → relecture.
+      La moto n'autorise qu'<b>~3 déverrouillages SecurityAccess par cycle d'allumage</b>, et ils ne
+      se reconstituent qu'en coupant le contact. Une visite chez le concessionnaire annule les
+      modifications (l'outil de service réinstalle les valeurs du serveur Energica).
+      <div class="spacer"></div>
+      <label><input type="checkbox" id="chk-safety"> Je confirme : moto à l'arrêt, sur béquille, hors charge, et j'ai lu les avertissements.</label>
+    </div>
+    <div class="card">
+      <h2>Profils de paramètres</h2>
+      <p class="dim" style="font-size:12.5px">Un profil capture les 21 paramètres modifiables (depuis le dernier balayage) et peut être
+      réappliqué en un lot ordonné : plafonds qui montent d'abord, qui descendent en dernier.
+      L'application exige un balayage, la garde de table ouverte, et <b>ECRIRE</b> tapé.</p>
+      <div class="row">
+        <input type="text" id="prof-name" placeholder="Nom du profil (ex. Sport max)" style="flex:1">
+        <button class="btn ghost" id="btn-save-profile">Sauvegarder le profil actuel</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="row">
+        <input type="text" id="prof-confirm" placeholder="tapez ECRIRE pour appliquer" style="max-width:220px">
+        <button class="btn ghost" id="btn-import-profile">Importer (JSON)</button>
+        <input type="file" id="prof-file" accept="application/json,.json" style="display:none">
+      </div>
+      <div class="spacer"></div>
+      <div id="profiles-list" class="wlist"></div>
+    </div>
+    <div class="card">
+      <h2>Paramètres modifiables</h2>
+      <p class="dim" style="font-size:12.5px">La valeur actuelle vient du dernier balayage. Toute
+      écriture exige un balayage récent (compare-and-swap) et la garde de table ouverte.</p>
+      <div class="wlist" id="write-list"></div>
+    </div>
+  </section>
+
+  <!-- JOURNAL -->
+  <section id="sec-log">
+    <div class="card">
+      <h2>Journal</h2>
+      <div class="row">
+        <button class="btn ghost" id="btn-clear-log">Effacer</button>
+        <button class="btn ghost" id="btn-export-audit">Télécharger l'audit</button>
+      </div>
+      <div class="spacer"></div>
+      <div id="log"></div>
+    </div>
+  </section>
+</main>
+
+<script type="application/json" id="emce-data">{"base":[[1,"VSM_DUMMY_WORD1","BYTE",1,"A9","VSM"],[2,"VSM_DUMMY_WORD2","BYTE",1,"A9","VSM"],[3,"VSM_DUMMY_WORD3","BYTE",1,"A9","VSM"],[4,"VSM_DUMMY_WORD4","WORD",0,"A9","VSM"],[5,"VSM_DUMMY_WORD5","WORD",0,"A9","VSM"],[6,"CHARGE_RESTART_HOLDOFF","BYTE",0,"A9","VSM"],[7,"INLET_LOCK_DEVICE","BOOL",0,"A9","VSM"],[8,"DC_DC_OVER_CURRENT","WORD",0,"A9","VSM"],[9,"VSM_DUMMY_WORD6","WORD",0,"A9","VSM"],[10,"VSM_DUMMY_WORD7","WORD",0,"A9","VSM"],[11,"VSM_DUMMY_WORD8","WORD",0,"A9","VSM"],[12,"VSM_DUMMY_WORD9","WORD",0,"A9","VSM"],[13,"VSM_DUMMY_WORD10","BYTE",1,"A9","VSM"],[14,"VSM_DUMMY_WORD11","BYTE",0,"A9","VSM"],[15,"MODEL","WORD",0,"A9","VSM"],[16,"VSM_CONFIG_1","WORD",0,"A9","VSM"],[17,"VSM_DUMMY_WORD12","WORD",0,"A9","VSM"],[18,"INNACTIVITY_TIMEOUT","WORD",0,"A9","VSM"],[19,"VARIANT_CODING","WORD",0,"A9","VSM"],[20,"DRIVE_OVER_TEMP","WORD",0,"A9","VSM"],[21,"MOTOR_OVER_TEMP","WORD",0,"A9","VSM"],[22,"VSM_DUMMY_WORD8","WORD",0,"A9","VSM"],[23,"VSM_DUMMY_WORD9","WORD",0,"A9","VSM"],[24,"VSM_DUMMY_WORD10","WORD",0,"A9","VSM"],[25,"VSM_DUMMY_WORD11","WORD",0,"A9","VSM"],[26,"DSB_NIGHT_TH","WORD",0,"A9","VSM"],[27,"DSB_DAY_TH","WORD",0,"A9","VSM"],[28,"CHARGER_FAN_ON_TH","BYTE",0,"A9","FAN"],[29,"CHARGER_FAN_FULL_TH","BYTE",0,"A9","FAN"],[30,"CHARGER_OVERTEMP_TH","BYTE",0,"A9","FAN"],[31,"FAN_MAX_CURR_TH","WORD",0,"A9","FAN"],[32,"FAN_MIN_CURR_TH","WORD",0,"A9","FAN"],[33,"FAN_MIN_DUTY","BYTE",0,"A9","FAN"],[34,"FAN_CFG","WORD",0,"A9","FAN"],[35,"FAN_DUMMY_WORD2","WORD",0,"A9","FAN"],[36,"FAN_DUMMY_WORD3","WORD",0,"A9","FAN"],[37,"FAN_DUMMY_WORD4","WORD",0,"A9","FAN"],[38,"TOLERANCE","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[39,"INTERTRACK_ERROR","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[40,"ZERO","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[41,"TOP","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[42,"THROTTLE_MODE","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[43,"THROTTLE_INVERTED","BOOL",0,"A9","DRIVE_BY_WIRE 1/2"],[44,"ZERO_SWITCH_TYPE","BOOL",0,"A9","DRIVE_BY_WIRE 1/2"],[45,"THROTTLE_MIN_TH","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[46,"THROTTLE_MAX_TH","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[47,"MOTOR_CURR_CALIBRATION","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[48,"TORQUE_LIMIT","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[49,"REGEN_TORQUE_LIMIT","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[50,"DEAD_ZONE","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[51,"MAP0_PWR","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[52,"MAP0_TORQUE","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[53,"MAP1_PWR","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[54,"MAP1_TORQUE","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[55,"MAP2_PWR","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[56,"MAP2_TORQUE","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[57,"MAP3_PWR","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[58,"MAP3_TORQUE","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[59,"MAP0_THROTTLE_CURVE","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[60,"MAP1_THROTTLE_CURVE","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[61,"MAP2_THROTTLE_CURVE","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[62,"MAP3_THROTTLE_CURVE","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[63,"REGEN_MAP0_TRQ","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[64,"REGEN_MAP1_TRQ","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[65,"REGEN_MAP2_TRQ","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[66,"REGEN_MAP3_TRQ","BYTE",0,"A9","DRIVE_BY_WIRE 1/2"],[67,"REVERSE_TORQUE_LIMIT","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[68,"REVERSE_TORQUE_SLEWRATE_LIMIT","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[69,"REVERSE_MAX_SPD","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[70,"CELL_COUNT","WORD",0,"A9","RESS"],[71,"CELL_TYPE","WORD",0,"A9","RESS"],[72,"TH_HIGH_B_H_TEMP","WORD",1,"A9","RESS"],[73,"TH_LOW_B_L_TEMP","WORD",1,"A9","RESS"],[74,"TH_LOW_CHGBTEMP","WORD",1,"A9","RESS"],[75,"BATTERY_TRICKLECHG_T","WORD",1,"A9","RESS"],[76,"CELL_UNDERVOLTAGE","WORD",0,"A9","RESS"],[77,"CELL_UNDERVOLTAGE_WARN","WORD",0,"A9","RESS"],[78,"CELL_OVERVOLTAGE","WORD",0,"A9","RESS"],[79,"CELL_TARGET_AC","WORD",0,"A9","RESS"],[80,"CELL_TARGET_DC","WORD",0,"A9","RESS"],[81,"CELL_NOMINAL","WORD",0,"A9","RESS"],[82,"CELL_REST","WORD",0,"A9","RESS"],[83,"CHG_OVERSHOOT_AC","WORD",0,"A9","RESS"],[84,"CHG_OVERSHOOT_DC","WORD",0,"A9","RESS"],[85,"BALANCING_WINDOW_AC","WORD",0,"A9","RESS"],[86,"BALANCING_WINDOW_DC","WORD",0,"A9","RESS"],[87,"HIGH_PACK_V_DELTA","WORD",1,"A9","RESS"],[88,"LOW_PACK_V_DELTA","WORD",1,"A9","RESS"],[89,"BATTERY_UNBALANCE","WORD",0,"A9","RESS"],[90,"SOC_VALIDATION_TH","WORD",0,"A9","RESS"],[91,"CELLV_LCA","WORD",1,"A9","RESS"],[92,"CELLV_HCA","WORD",1,"A9","RESS"],[93,"PACK_LPA","WORD",1,"A9","RESS"],[94,"CELLV_KA","WORD",1,"A9","RESS"],[95,"CELLV_KAI","WORD",1,"A9","RESS"],[96,"CELLV_KAD","WORD",1,"A9","RESS"],[97,"PACKV_KA","WORD",1,"A9","RESS"],[98,"PACKV_KAI","WORD",1,"A9","RESS"],[99,"PACKV_KAD","WORD",1,"A9","RESS"],[100,"TARGET_AC","WORD",0,"A9","RESS"],[101,"TARGET_DC","WORD",0,"A9","RESS"],[102,"CHG_OVERVOLTAGE","WORD",0,"A9","RESS"],[103,"RESS_DUMMY_WORD34","WORD",0,"A9","RESS"],[104,"RESS_DUMMY_WORD35","WORD",0,"A9","RESS"],[105,"RESS_DUMMY_WORD36","WORD",0,"A9","RESS"],[106,"RESS_DUMMY_WORD37","WORD",0,"A9","RESS"],[107,"RESS_DUMMY_WORD38","WORD",0,"A9","RESS"],[108,"RESS_DUMMY_WORD39","WORD",0,"A9","RESS"],[109,"RESS_DUMMY_WORD40","WORD",0,"A9","RESS"],[110,"RESS_DUMMY_WORD41","WORD",0,"A9","RESS"],[111,"RESS_DUMMY_WORD42","WORD",0,"A9","RESS"],[112,"RESS_DUMMY_WORD43","WORD",0,"A9","RESS"],[113,"RESS_DUMMY_WORD44","WORD",0,"A9","RESS"],[114,"RESS_DUMMY_WORD45","WORD",0,"A9","RESS"],[115,"RESS_DUMMY_WORD46","WORD",0,"A9","RESS"],[116,"RESS_DUMMY_WORD47","WORD",0,"A9","RESS"],[117,"RESS_DUMMY_WORD48","WORD",0,"A9","RESS"],[118,"RESS_DUMMY_WORD49","WORD",0,"A9","RESS"],[119,"RESS_DUMMY_WORD50","WORD",0,"A9","RESS"],[120,"ThrottleCurve1_1","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[121,"ThrottleCurve1_2","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[122,"ThrottleCurve1_3","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[123,"ThrottleCurve1_4","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[124,"ThrottleCurve1_5","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[125,"ThrottleCurve1_6","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[126,"ThrottleCurve1_7","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[127,"ThrottleCurve1_8","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[128,"ThrottleCurve1_9","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[129,"ThrottleCurve1_10","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[130,"ThrottleCurve1_11","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[131,"ThrottleCurve2_1","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[132,"ThrottleCurve2_2","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[133,"ThrottleCurve2_3","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[134,"ThrottleCurve2_4","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[135,"ThrottleCurve2_5","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[136,"ThrottleCurve2_6","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[137,"ThrottleCurve2_7","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[138,"ThrottleCurve2_8","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[139,"ThrottleCurve2_9","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[140,"ThrottleCurve2_10","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[141,"ThrottleCurve2_11","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[142,"REGEN_CURRENT_LIMIT","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[143,"ACTIVE_CURRENT_LIMIT","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[144,"SPEED_LIMIT_SPORT","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[145,"SPEED_LIMIT","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[146,"SPEED_LIMIT_ECO","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[147,"DBW_CONFIG","WORD",0,"A9","DRIVE_BY_WIRE 1/2"],[148,"HALL_THROTTLE_ZERO_TH","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[149,"BACKUP_MODE_TRQ","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[150,"DBW_CONFIG_2","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[151,"DIGITAL_BRAKE","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[152,"WSS_CAL0_1","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[153,"WSS_CAL2_3","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[154,"MOTOR_MAX_SPD","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[155,"MOTOR_TYPE","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[156,"NT_SPD_MT_1_2","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[157,"NT_SPD_MT_3","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[158,"NT_SPD_TH","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[159,"NT_TRQ_MT_1_2","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[160,"NT_TRQ_MT_3","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[161,"CRUISE_KD","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[162,"CRUISE_KI","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[163,"CRUISE_KIP","WORD",1,"A9","DRIVE_BY_WIRE 1/2"],[164,"AIRTEMP_READOUT_LOW_TH","WORD",0,"A9","AIR_TEMP"],[165,"AIRTEMP_READOUT_HIGH_TH","WORD",0,"A9","AIR_TEMP"],[166,"NTC_CALIBRATION_TPOINTS_0","WORD",1,"A9","AIR_TEMP"],[167,"NTC_CALIBRATION_TPOINTS_1","WORD",1,"A9","AIR_TEMP"],[168,"NTC_CALIBRATION_TPOINTS_2","WORD",1,"A9","AIR_TEMP"],[169,"NTC_CALIBRATION_TPOINTS_3","WORD",1,"A9","AIR_TEMP"],[170,"NTC_CALIBRATION_TPOINTS_4","WORD",1,"A9","AIR_TEMP"],[171,"NTC_CALIBRATION_TPOINTS_5","WORD",1,"A9","AIR_TEMP"],[172,"NTC_CALIBRATION_TPOINTS_6","WORD",1,"A9","AIR_TEMP"],[173,"NTC_CALIBRATION_TPOINTS_7","WORD",1,"A9","AIR_TEMP"],[174,"NTC_CALIBRATION_TPOINTS_8","WORD",1,"A9","AIR_TEMP"],[175,"NTC_CALIBRATION_TPOINTS_9","WORD",1,"A9","AIR_TEMP"],[176,"NTC_CALIBRATION_TPOINTS_10","WORD",1,"A9","AIR_TEMP"],[177,"NTC_CALIBRATION_TPOINTS_11","WORD",1,"A9","AIR_TEMP"],[178,"NTC_CALIBRATION_TPOINTS_12","WORD",1,"A9","AIR_TEMP"],[179,"NTC_CALIBRATION_TPOINTS_13","WORD",1,"A9","AIR_TEMP"],[180,"NTC_CALIBRATION_TPOINTS_14","WORD",1,"A9","AIR_TEMP"],[181,"NTC_CALIBRATION_TPOINTS_15","WORD",1,"A9","AIR_TEMP"],[182,"NTC_CALIBRATION_TPOINTS_16","WORD",1,"A9","AIR_TEMP"],[183,"NTC_CALIBRATION_CPOINTS_0","WORD",0,"A9","AIR_TEMP"],[184,"NTC_CALIBRATION_CPOINTS_1","WORD",0,"A9","AIR_TEMP"],[185,"NTC_CALIBRATION_CPOINTS_2","WORD",0,"A9","AIR_TEMP"],[186,"NTC_CALIBRATION_CPOINTS_3","WORD",0,"A9","AIR_TEMP"],[187,"NTC_CALIBRATION_CPOINTS_4","WORD",0,"A9","AIR_TEMP"],[188,"NTC_CALIBRATION_CPOINTS_5","WORD",0,"A9","AIR_TEMP"],[189,"NTC_CALIBRATION_CPOINTS_6","WORD",0,"A9","AIR_TEMP"],[190,"NTC_CALIBRATION_CPOINTS_7","WORD",0,"A9","AIR_TEMP"],[191,"NTC_CALIBRATION_CPOINTS_8","WORD",0,"A9","AIR_TEMP"],[192,"NTC_CALIBRATION_CPOINTS_9","WORD",0,"A9","AIR_TEMP"],[193,"NTC_CALIBRATION_CPOINTS_10","WORD",0,"A9","AIR_TEMP"],[194,"NTC_CALIBRATION_CPOINTS_11","WORD",0,"A9","AIR_TEMP"],[195,"NTC_CALIBRATION_CPOINTS_12","WORD",0,"A9","AIR_TEMP"],[196,"NTC_CALIBRATION_CPOINTS_13","WORD",0,"A9","AIR_TEMP"],[197,"NTC_CALIBRATION_CPOINTS_14","WORD",0,"A9","AIR_TEMP"],[198,"NTC_CALIBRATION_CPOINTS_15","WORD",0,"A9","AIR_TEMP"],[199,"NTC_CALIBRATION_CPOINTS_16","WORD",0,"A9","AIR_TEMP"],[200,"AIR_TEMP_DUMMY_WORD1","WORD",1,"A9","AIR_TEMP"],[201,"AIR_TEMP_DUMMY_WORD2","WORD",1,"A9","AIR_TEMP"],[202,"LIMP_SOC","BYTE",0,"A9","LIMP_MODE"],[203,"LIMP_PACK_I","WORD",1,"A9","LIMP_MODE"],[204,"LIMP_MIN_CELL","WORD",1,"A9","LIMP_MODE"],[205,"LIMP_MIN_CELL_LOADED","WORD",1,"A9","LIMP_MODE"],[206,"LIMPCURRENT_ACT_LIMIT","WORD",1,"A9","LIMP_MODE"],[207,"LIMPCURRENT_REG_LIMIT","WORD",1,"A9","LIMP_MODE"],[208,"LIMP_B_TEMP","BYTE",1,"A9","LIMP_MODE"],[209,"LIMP_B_FREEZE","BYTE",1,"A9","LIMP_MODE"],[210,"LIMP_MOTOR_T","BYTE",0,"A9","LIMP_MODE"],[211,"LIMP_PACK_V","WORD",1,"A9","LIMP_MODE"],[212,"CVM_CURRENT_LEVEL","WORD",1,"A9","LIMP_MODE"],[213,"RES_MEAS_C_STEP","WORD",1,"A9","LIMP_MODE"],[214,"LIMP_DRIVE_T","BYTE",0,"A9","LIMP_MODE"],[215,"LIMPCURRENT_ACT_LIMIT_HIGH","WORD",1,"A9","LIMP_MODE"],[216,"LIMPCURRENT_REG_LIMIT_HIGH","WORD",1,"A9","LIMP_MODE"],[217,"LIMP_DUMMY_WORD3","WORD",1,"A9","LIMP_MODE"],[218,"LIMP_DUMMY_WORD4","WORD",1,"A9","LIMP_MODE"],[219,"LIMP_DUMMY_WORD5","WORD",1,"A9","LIMP_MODE"],[220,"LIMP_DUMMY_WORD6","WORD",1,"A9","LIMP_MODE"],[221,"LIMP_DUMMY_WORD7","WORD",1,"A9","LIMP_MODE"],[222,"VCU_ORIENTATION","WORD",0,"A9","LIMP_MODE"],[223,"HORN_MIN_CURRENT_TH","WORD",0,"A8","HORN"],[224,"HORN_MAX_CURRENT_TH","WORD",0,"A8","HORN"],[225,"HORN_DUMMY_WORD1","WORD",1,"A8","HORN"],[226,"HORN_DUMMY_WORD2","WORD",1,"A8","HORN"],[227,"WATER_PUMP_ON_TH","BYTE",0,"A8","WATER_PUMP"],[228,"WATER_PUMP_OVERTEMP_TH","BYTE",0,"A8","WATER_PUMP"],[229,"WATER_PUMP_OFF_TH","BYTE",0,"A8","WATER_PUMP"],[230,"WATER_PUMP_MAX_CURR_TH","WORD",0,"A8","WATER_PUMP"],[231,"WATER_PUMP_MIN_CURR_TH","WORD",0,"A8","WATER_PUMP"],[232,"WATER_PUMP_INITIAL_TEST","BOOL",0,"A8","WATER_PUMP"],[233,"PUMP_DUMMY_WORD1","WORD",1,"A8","WATER_PUMP"],[234,"PUMP_DUMMY_WORD2","WORD",1,"A8","WATER_PUMP"],[235,"INDICATOR_MIN_CURR_TH","WORD",0,"A8","BLINKER"],[236,"INDICATOR_MAX_CURR_TH","WORD",0,"A8","BLINKER"],[237,"INDICATORLIGHTS_INITIAL_TEST","BOOL",0,"A8","BLINKER"],[238,"BLINKER_DUMMY_WORD1","WORD",0,"A8","BLINKER"],[239,"BLINKER_DUMMY_WORD2","WORD",0,"A8","BLINKER"],[240,"BEAM_MAX_CURR_TH","WORD",0,"A8","LIGHTS"],[241,"BEAM_HILO_CURR_TH","WORD",0,"A8","LIGHTS"],[242,"BEAM_MIN_CURR_TH","WORD",0,"A8","LIGHTS"],[243,"POSLIGHTS_MIN_CURR_TH","WORD",0,"A8","LIGHTS"],[244,"POSLIGHTS_MAX_CURR_TH","WORD",0,"A8","LIGHTS"],[245,"STOPLIGHTS_MIN_CURR_TH","WORD",0,"A8","LIGHTS"],[246,"STOPLIGHTS_MAX_CURR_TH","WORD",0,"A8","LIGHTS"],[247,"STOPLIGHTS_INITIAL_TEST","BOOL",0,"A8","LIGHTS"],[248,"CHARGE_POSLIGHTS","BOOL",0,"A8","LIGHTS"],[249,"LM_TYPE","WORD",1,"A8","LIGHTS"],[250,"EBRAKE_LIGHT_TH","WORD",1,"A8","LIGHTS"],[251,"RPOSLIGHTS_MIN_CURR_TH","WORD",1,"A8","LIGHTS"],[252,"RPOSLIGHTS_MAX_CURR_TH","WORD",1,"A8","LIGHTS"],[253,"SPEED_ODO_FRONTWHEEL_C","WORD",0,"A8","SPEED_ODO"],[254,"SPEED_ODO_REARWHEEL_C","WORD",0,"A8","SPEED_ODO"],[255,"SPEED_ODO_FINALGEAR","WORD",0,"A8","SPEED_ODO"],[256,"SPEED_ODO_PRIMARYGEAR","WORD",0,"A8","SPEED_ODO"],[257,"MAX_AC_CHG_CURRENT","BYTE",1,"A9","EVSE"],[258,"MAX_DC_CHG_CURRENT","BYTE",1,"A9","EVSE"],[259,"FCHG_CURRENT_GAIN","WORD",1,"A9","EVSE"],[260,"EE_EVSE_DUMMY_1","WORD",1,"A9","EVSE"],[261,"MAX_C_TEMP","BYTE",1,"A9","EVSE"],[262,"EE_EVSE_DUMMY_2","WORD",1,"A9","EVSE"],[263,"EE_EVSE_DUMMY_3","WORD",1,"A9","EVSE"],[264,"CHARGER_TYPE","WORD",1,"A9","EVSE"],[265,"EVSE_DUMMY_WORD4","WORD",1,"A9","EVSE"],[266,"FUELECONOMY_DUMMY_WORD1","WORD",1,"A8","FUEL_ECONOMY"],[267,"FUELECONOMY_DUMMY_WORD2","WORD",1,"A8","FUEL_ECONOMY"],[268,"FUELECONOMY_DUMMY_WORD3","WORD",1,"A8","FUEL_ECONOMY"],[269,"FUELECONOMY_DUMMY_WORD4","WORD",1,"A8","FUEL_ECONOMY"],[270,"SAFETYHL_DUMMY_WORD1","WORD",1,"A8","SAFETY_HL"],[271,"SAFETYHL_DUMMY_WORD2","WORD",1,"A8","SAFETY_HL"],[272,"SAFETYHL_DUMMY_WORD3","WORD",1,"A8","SAFETY_HL"],[273,"SAFETYHL_DUMMY_WORD4","WORD",1,"A8","SAFETY_HL"],[274,"EEPROM_VERSION_uC","WORD",0,"A9","EEPROM"],[275,"EEPROM_VERSION_uS","WORD",0,"A8","EEPROM"],[276,"TABLE_TYPE_uC","WORD",0,"A9","SAFETY"],[277,"TABLE_TYPE_uS","WORD",0,"A8","SAFETY"]],"tables":{"4102":{"fp":"de5aff84","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","148 DBW_DUMMY_WORD5","149 DBW_DUMMY_WORD6","150 DBW_DUMMY_WORD7","151 DBW_DUMMY_WORD8","152 DBW_DUMMY_WORD9","153 DBW_DUMMY_WORD10","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","161 DBW_DUMMY_WORD18","162 DBW_DUMMY_WORD19","163 DBW_DUMMY_WORD20","222 LIMP_DUMMY_WORD8 S","251 LIGHTS_DUMMY_WORD3","252 LIGHTS_DUMMY_WORD4","253 SPEED_ODO_DUMMY_WORD1 S","254 SPEED_ODO_DUMMY_WORD2 S","255 SPEED_ODO_DUMMY_WORD3 S","256 SPEED_ODO_DUMMY_WORD4 S","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 EVSE_DUMMY_WORD2","264 EVSE_DUMMY_WORD3"]},"4104":{"fp":"97a36ee9","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","152 RWSS_CAL0_1","153 RWSS_CAL2_3","154 FWSS_CAL0_1","155 FWSS_CAL2_3","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 EVSE_DUMMY_WORD2","264 EVSE_DUMMY_WORD3"]},"4106":{"fp":"97a36ee9","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","152 RWSS_CAL0_1","153 RWSS_CAL2_3","154 FWSS_CAL0_1","155 FWSS_CAL2_3","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 EVSE_DUMMY_WORD2","264 EVSE_DUMMY_WORD3"]},"4112":{"fp":"3ae1f7f4","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","147 DBW_CONFIG S","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3"]},"4114":{"fp":"94d568ef","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 CELL_COUNT","18 INACTIVITY_TIMEOUT","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3","266 CELL_COUNT","267 CELL_TYPE"]},"4117":{"fp":"5fc76505","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 CELL_COUNT_C","19 VSM_DUMMY_WORD5","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","266 CELL_COUNT_S","267 CELL_TYPE"]},"4118":{"fp":"d0d027dd","delta":[]},"4119":{"fp":"5757d064","delta":["249 R_BRAKE_POPUP"]},"8199":{"fp":"2bada598","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","150 DBW_DUMMY_WORD7","151 DBW_DUMMY_WORD8","152 DBW_DUMMY_WORD9","153 DBW_DUMMY_WORD10","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","161 DBW_DUMMY_WORD18","162 DBW_DUMMY_WORD19","163 DBW_DUMMY_WORD20","222 LIMP_DUMMY_WORD8 S","253 SPEED_ODO_DUMMY_WORD1 S","254 SPEED_ODO_DUMMY_WORD2 S","255 SPEED_ODO_DUMMY_WORD3 S","256 SPEED_ODO_DUMMY_WORD4 S","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 EVSE_DUMMY_WORD2","264 EVSE_DUMMY_WORD3"]},"8208":{"fp":"ab1495e3","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","222 LIMP_DUMMY_WORD8 S","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3"]},"12293":{"fp":"de5aff84","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","148 DBW_DUMMY_WORD5","149 DBW_DUMMY_WORD6","150 DBW_DUMMY_WORD7","151 DBW_DUMMY_WORD8","152 DBW_DUMMY_WORD9","153 DBW_DUMMY_WORD10","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","161 DBW_DUMMY_WORD18","162 DBW_DUMMY_WORD19","163 DBW_DUMMY_WORD20","222 LIMP_DUMMY_WORD8 S","251 LIGHTS_DUMMY_WORD3","252 LIGHTS_DUMMY_WORD4","253 SPEED_ODO_DUMMY_WORD1 S","254 SPEED_ODO_DUMMY_WORD2 S","255 SPEED_ODO_DUMMY_WORD3 S","256 SPEED_ODO_DUMMY_WORD4 S","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 EVSE_DUMMY_WORD2","264 EVSE_DUMMY_WORD3"]},"16391":{"fp":"2bada598","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","150 DBW_DUMMY_WORD7","151 DBW_DUMMY_WORD8","152 DBW_DUMMY_WORD9","153 DBW_DUMMY_WORD10","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","161 DBW_DUMMY_WORD18","162 DBW_DUMMY_WORD19","163 DBW_DUMMY_WORD20","222 LIMP_DUMMY_WORD8 S","253 SPEED_ODO_DUMMY_WORD1 S","254 SPEED_ODO_DUMMY_WORD2 S","255 SPEED_ODO_DUMMY_WORD3 S","256 SPEED_ODO_DUMMY_WORD4 S","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 EVSE_DUMMY_WORD2","264 EVSE_DUMMY_WORD3"]},"16402":{"fp":"545fc999","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 CELL_COUNT","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3","266 CELL_COUNT","267 CELL_TYPE"]},"16406":{"fp":"d0d027dd","delta":[]},"16407":{"fp":"5757d064","delta":["249 R_BRAKE_POPUP"]},"20487":{"fp":"065d3d13","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","150 DBW_DUMMY_WORD7","151 DBW_DUMMY_WORD8","152 DBW_DUMMY_WORD9","153 DBW_DUMMY_WORD10","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","161 DBW_DUMMY_WORD18","162 DBW_DUMMY_WORD19","163 DBW_DUMMY_WORD20","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","249 EE_LIGHTS_DUMMY_WORD1","253 SPEED_ODO_DUMMY_WORD1 S","254 SPEED_ODO_DUMMY_WORD2 S","255 SPEED_ODO_DUMMY_WORD3 S","256 SPEED_ODO_DUMMY_WORD4 S","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 EVSE_DUMMY_WORD2","264 EVSE_DUMMY_WORD3"]},"20490":{"fp":"099018ba","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","152 RWSS_CAL0_1","153 RWSS_CAL2_3","154 FWSS_CAL0_1","155 FWSS_CAL2_3","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","249 EE_LIGHTS_DUMMY_WORD1","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3"]},"20496":{"fp":"099018ba","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","152 RWSS_CAL0_1","153 RWSS_CAL2_3","154 FWSS_CAL0_1","155 FWSS_CAL2_3","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","249 EE_LIGHTS_DUMMY_WORD1","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3"]},"20498":{"fp":"cfbf2936","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 CELL_COUNT","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","249 EE_LIGHTS_DUMMY_WORD1","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3","266 CELL_COUNT","267 CELL_TYPE"]},"20502":{"fp":"9548d401","delta":["243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH"]},"20503":{"fp":"2395ce38","delta":["243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","249 R_BRAKE_POPUP"]},"24597":{"fp":"86dbe3d4","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 CELL_COUNT_C","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","266 CELL_COUNT_S","267 CELL_TYPE"]},"24598":{"fp":"a2ec773f","delta":["156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17"]},"24599":{"fp":"4c60b6cc","delta":["100 TARGET_AC_DELTA","101 TARGET_DC_DELTA","249 R_BRAKE_POPUP","266 EE_FW_RAD_0_1 U","267 EE_FW_RAD_2_3 U","268 EE_RW_RAD_1_2 U","269 EE_RW_RAD_2_3 U","270 FIRMWARE_BUNDLE_H U","271 FIRMWARE_BUNDLE_L U","272 FIRMWARE_UPDATE_DATE_H U","273 FIRMWARE_UPDATE_DATE_L U"]},"61450":{"fp":"099018ba","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 VSM_DUMMY_WORD3","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","51 MAP0_CURRENT","53 MAP1_CURRENT","55 MAP2_CURRENT","57 MAP3_CURRENT","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_1 U","96 ThrottleNeutralPosition_2 U","97 ThrottleNeutralPosition_3 U","98 ThrottleNeutralPosition_4 U","99 ThrottleNeutralPosition_5 U","100 ThrottleNeutralPosition_6","101 ThrottleNeutralPosition_7","102 ThrottleNeutralPosition_8","103 ThrottleNeutralPosition_9","104 ThrottleNeutralPosition_10","105 ThrottleNeutralPosition_11","106 ThrottleNeutralPosition_12","107 ThrottleNeutralPosition_13","108 ThrottleNeutralPosition_14","109 ThrottleNeutralPosition_15","110 ThrottleNeutralPosition_16","111 ThrottleNeutralPosition_17","112 ThrottleNeutralPosition_18","113 ThrottleNeutralPosition_19","114 ThrottleNeutralPosition_20","115 ThrottleNeutralPosition_21","116 ThrottleNeutralPosition_22","117 ThrottleNeutralPosition_23","118 ThrottleNeutralPosition_24","119 ThrottleNeutralPosition_25","152 RWSS_CAL0_1","153 RWSS_CAL2_3","154 FWSS_CAL0_1","155 FWSS_CAL2_3","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","249 EE_LIGHTS_DUMMY_WORD1","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3"]},"61451":{"fp":"e24d67cf","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 EE_CHRONO_DURATION","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_0_1 U","96 ThrottleNeutralPosition_0_2 U","97 ThrottleNeutralPosition_0_3 U","98 ThrottleNeutralPosition_0_4 U","99 ThrottleNeutralPosition_0_5 U","100 ThrottleNeutralPosition_1_1","101 ThrottleNeutralPosition_1_2","102 ThrottleNeutralPosition_1_3","103 ThrottleNeutralPosition_1_4","104 ThrottleNeutralPosition_1_5","105 ThrottleNeutralPosition_2_1","106 ThrottleNeutralPosition_2_2","107 ThrottleNeutralPosition_2_3","108 ThrottleNeutralPosition_2_4","109 ThrottleNeutralPosition_2_5","110 DBW_DUMMY_WORD21","111 DBW_DUMMY_WORD22","112 DBW_DUMMY_WORD23","113 DBW_DUMMY_WORD24","114 DBW_DUMMY_WORD25","115 DBW_DUMMY_WORD26","116 DBW_DUMMY_WORD27","117 DBW_DUMMY_WORD28","118 DBW_DUMMY_WORD29","119 DBW_DUMMY_WORD30","144 PIT_LIMIT","146 DBW_DUMMY_WORD3","152 DBW_DUMMY_WORD9","153 DBW_DUMMY_WORD10","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","161 DBW_DUMMY_WORD18","162 DBW_DUMMY_WORD19","163 DBW_DUMMY_WORD20","164 EE_TYRE_CONFIG_1","165 EE_TYRE_CONFIG_2","166 EE_FTYRE1_RADIUS U","167 EE_FTYRE1_C1_C2","168 EE_FTYRE1_C3_C4","169 EE_FTYRE2_RADIUS","170 EE_FTYRE2_C1_C2","171 EE_FTYRE2_C3_C4","172 EE_FTYRE3_RADIUS","173 EE_FTYRE3_C1_C2","174 EE_FTYRE3_C3_C4","175 EE_FTYRE4_RADIUS","176 EE_FTYRE4_C1_C2","177 EE_FTYRE4_C3_C4","178 EE_FTYRE5_RADIUS","179 EE_FTYRE5_C1_C2","180 EE_FTYRE5_C3_C4","181 EE_FTYRE6_RADIUS","182 EE_FTYRE6_C1_C2","183 EE_FTYRE6_C3_C4","184 EE_RTYRE1_RADIUS","185 EE_RTYRE1_C1_C2","186 EE_RTYRE1_C3_C4","187 EE_RTYRE2_RADIUS","188 EE_RTYRE2_C1_C2","189 EE_RTYRE2_C3_C4","190 EE_RTYRE3_RADIUS","191 EE_RTYRE3_C1_C2","192 EE_RTYRE3_C3_C4","193 EE_RTYRE4_RADIUS","194 EE_RTYRE4_C1_C2","195 EE_RTYRE4_C3_C4","196 EE_RTYRE5_RADIUS","197 EE_RTYRE5_C1_C2","198 EE_RTYRE5_C3_C4","199 EE_RTYRE6_RADIUS","200 EE_RTYRE6_C1_C2","201 EE_RTYRE6_C3_C4","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","253 SPEED_ODO_SPEEDSOURCE","254 SPEED_ODO_DUMMY2","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3","+ 300 MOTORING_MAP BYTE U A9"]},"61452":{"fp":"e24d67cf","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 EE_CHRONO_DURATION","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_0_1 U","96 ThrottleNeutralPosition_0_2 U","97 ThrottleNeutralPosition_0_3 U","98 ThrottleNeutralPosition_0_4 U","99 ThrottleNeutralPosition_0_5 U","100 ThrottleNeutralPosition_1_1","101 ThrottleNeutralPosition_1_2","102 ThrottleNeutralPosition_1_3","103 ThrottleNeutralPosition_1_4","104 ThrottleNeutralPosition_1_5","105 ThrottleNeutralPosition_2_1","106 ThrottleNeutralPosition_2_2","107 ThrottleNeutralPosition_2_3","108 ThrottleNeutralPosition_2_4","109 ThrottleNeutralPosition_2_5","110 DBW_DUMMY_WORD21","111 DBW_DUMMY_WORD22","112 DBW_DUMMY_WORD23","113 DBW_DUMMY_WORD24","114 DBW_DUMMY_WORD25","115 DBW_DUMMY_WORD26","116 DBW_DUMMY_WORD27","117 DBW_DUMMY_WORD28","118 DBW_DUMMY_WORD29","119 DBW_DUMMY_WORD30","144 PIT_LIMIT","146 DBW_DUMMY_WORD3","152 DBW_DUMMY_WORD9","153 DBW_DUMMY_WORD10","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","161 DBW_DUMMY_WORD18","162 DBW_DUMMY_WORD19","163 DBW_DUMMY_WORD20","164 EE_TYRE_CONFIG_1","165 EE_TYRE_CONFIG_2","166 EE_FTYRE1_RADIUS U","167 EE_FTYRE1_C1_C2","168 EE_FTYRE1_C3_C4","169 EE_FTYRE2_RADIUS","170 EE_FTYRE2_C1_C2","171 EE_FTYRE2_C3_C4","172 EE_FTYRE3_RADIUS","173 EE_FTYRE3_C1_C2","174 EE_FTYRE3_C3_C4","175 EE_FTYRE4_RADIUS","176 EE_FTYRE4_C1_C2","177 EE_FTYRE4_C3_C4","178 EE_FTYRE5_RADIUS","179 EE_FTYRE5_C1_C2","180 EE_FTYRE5_C3_C4","181 EE_FTYRE6_RADIUS","182 EE_FTYRE6_C1_C2","183 EE_FTYRE6_C3_C4","184 EE_RTYRE1_RADIUS","185 EE_RTYRE1_C1_C2","186 EE_RTYRE1_C3_C4","187 EE_RTYRE2_RADIUS","188 EE_RTYRE2_C1_C2","189 EE_RTYRE2_C3_C4","190 EE_RTYRE3_RADIUS","191 EE_RTYRE3_C1_C2","192 EE_RTYRE3_C3_C4","193 EE_RTYRE4_RADIUS","194 EE_RTYRE4_C1_C2","195 EE_RTYRE4_C3_C4","196 EE_RTYRE5_RADIUS","197 EE_RTYRE5_C1_C2","198 EE_RTYRE5_C3_C4","199 EE_RTYRE6_RADIUS","200 EE_RTYRE6_C1_C2","201 EE_RTYRE6_C3_C4","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","253 SPEED_ODO_SPEEDSOURCE","254 SPEED_ODO_DUMMY2","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3","+ 300 MOTORING_MAP BYTE U A9"]},"61453":{"fp":"a9cd4f2a","delta":["1 TH_HIGH_B_H_TEMP","2 TH_LOW_B_L_TEMP","3 TH_LOW_CHGBTEMP","4 TH_HIGH_B_PACK_V","5 TH_LOW_B_PACK_V","9 CELL_UNDER_VOLTAGE","10 CELL_UNDERVOLTAGE_WARNING","11 CELL_OVER_VOLTAGE","12 BATTERY_UNBALANCE_WINDOW","13 BATTERY_TRICKLE_CHG_T","14 SOC_VALIDATION_TH","17 EE_CHRONO_DURATION","18 VSM_DUMMY_WORD4","19 VSM_DUMMY_WORD5","20 VSM_DUMMY_WORD6","21 VSM_DUMMY_WORD7","26 VSM_DUMMY_WORD12","27 VSM_DUMMY_WORD13","34 FAN_DUMMY_WORD1","70 RegenFade_0","71 RegenFade_1","72 RegenFade_2 U","73 RegenFade_3 U","74 RegenFade_4 U","75 RegenFade_5 U","76 RegenFade_6","77 RegenFade_7","78 RegenFade_8","79 RegenFade_9","80 RegenFade_10","81 RegenFade_11","82 RegenFade_12","83 RegenFade_13","84 RegenFade_14","85 RegenFade_15","86 RegenFade_16","87 RegenFade_17 U","88 RegenFade_18 U","89 RegenFade_19","90 RegenFade_20","91 RegenFade_21 U","92 RegenFade_22 U","93 RegenFade_23 U","94 RegenFade_24 U","95 ThrottleNeutralPosition_0_1 U","96 ThrottleNeutralPosition_0_2 U","97 ThrottleNeutralPosition_0_3 U","98 ThrottleNeutralPosition_0_4 U","99 ThrottleNeutralPosition_0_5 U","100 ThrottleNeutralPosition_1_1","101 ThrottleNeutralPosition_1_2","102 ThrottleNeutralPosition_1_3","103 ThrottleNeutralPosition_1_4","104 ThrottleNeutralPosition_1_5","105 ThrottleNeutralPosition_2_1","106 ThrottleNeutralPosition_2_2","107 ThrottleNeutralPosition_2_3","108 ThrottleNeutralPosition_2_4","109 ThrottleNeutralPosition_2_5","110 DBW_DUMMY_WORD21","111 DBW_DUMMY_WORD22","112 DBW_DUMMY_WORD23","113 DBW_DUMMY_WORD24","114 DBW_DUMMY_WORD25","115 DBW_DUMMY_WORD26","116 DBW_DUMMY_WORD27","117 DBW_DUMMY_WORD28","118 DBW_DUMMY_WORD29","119 DBW_DUMMY_WORD30","144 PIT_LIMIT","146 DBW_DUMMY_WORD3","152 RPM_FILTER_WEIGHT","153 DBW_DUMMY_WORD10","154 DBW_DUMMY_WORD11","155 DBW_DUMMY_WORD12","156 DBW_DUMMY_WORD13","157 DBW_DUMMY_WORD14","158 DBW_DUMMY_WORD15","159 DBW_DUMMY_WORD16","160 DBW_DUMMY_WORD17","161 DBW_DUMMY_WORD18","162 DBW_DUMMY_WORD19","163 DBW_DUMMY_WORD20","164 EE_TYRE_CONFIG_1","165 EE_TYRE_CONFIG_2","166 EE_FTYRE1_RADIUS U","167 EE_FTYRE1_C1_C2","168 EE_FTYRE1_C3_C4","169 EE_FTYRE2_RADIUS","170 EE_FTYRE2_C1_C2","171 EE_FTYRE2_C3_C4","172 EE_FTYRE3_RADIUS","173 EE_FTYRE3_C1_C2","174 EE_FTYRE3_C3_C4","175 EE_FTYRE4_RADIUS","176 EE_FTYRE4_C1_C2","177 EE_FTYRE4_C3_C4","178 EE_FTYRE5_RADIUS","179 EE_FTYRE5_C1_C2","180 EE_FTYRE5_C3_C4","181 EE_FTYRE6_RADIUS","182 EE_FTYRE6_C1_C2","183 EE_FTYRE6_C3_C4","184 EE_RTYRE1_RADIUS","185 EE_RTYRE1_C1_C2","186 EE_RTYRE1_C3_C4","187 EE_RTYRE2_RADIUS","188 EE_RTYRE2_C1_C2","189 EE_RTYRE2_C3_C4","190 EE_RTYRE3_RADIUS","191 EE_RTYRE3_C1_C2","192 EE_RTYRE3_C3_C4","193 EE_RTYRE4_RADIUS","194 EE_RTYRE4_C1_C2","195 EE_RTYRE4_C3_C4","196 EE_RTYRE5_RADIUS","197 EE_RTYRE5_C1_C2","198 EE_RTYRE5_C3_C4","199 EE_RTYRE6_RADIUS","200 EE_RTYRE6_C1_C2","201 EE_RTYRE6_C3_C4","222 LIMP_DUMMY_WORD8 S","243 FPOSLIGHTS_MIN_CURR_TH","244 FPOSLIGHTS_MAX_CURR_TH","253 SPEED_ODO_SPEEDSOURCE","254 SPEED_ODO_DUMMY2","260 DC_CHG_COMPLETE_TH","262 TARGET_VOLTAGE","263 DC_OVERSHOOT","264 EVSE_DUMMY_WORD3"]}},"targets":[{"nom":"MAX_DC_CHG_CURRENT","index":258,"mini":0,"maxi":80,"dents":null,"bits":null,"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Le courant de charge rapide DC que la moto annonce à une borne, en ampères. Ta moto lit 75 A (vu sur 0x625 b2 = 0x4B, sans rien émettre). Les options « Fast Charge 60 / 75 / 80 A » d'Energica écrivent CE paramètre et rien d'autre, donc 80 est une valeur que l'usine a livrée.","avertissements":["⚠️ Ça ne fera probablement RIEN. Sur huit sessions DC enregistrées, le plafond est la BORNE, pas la moto : l'identité de la borne explique 84 % de la variance, le maximum jamais délivré est 73,2 A, et aucune borne n'a même proposé les 75 A déjà autorisés.","⚠️ 80 A représentent 1,25 C pour ce pack. La fiche de la cellule autorise 1,10 C = 70,4 A, et seulement entre 25 et 35 °C — or le VCU voit 35 °C quand le pack est réellement à 44-54 °C. 91 % du temps de charge DC au-dessus de 30 A dépasse déjà le plafond de charge rapide de la cellule. Relever la limite aggrave une exposition qui existe déjà.","⚠️ Le bit 7 est RÉSERVÉ (masque 0x7F d'après les données d'options d'Energica) : une borne au-delà de 127 écrirait dans le bit réservé, pas dans un courant plus élevé.","Une visite chez le concessionnaire annule la modification : l'outil de service réinstalle les valeurs depuis le serveur Energica, indexées par VIN."],"verification":"Contrôle gratuit, sans borne : 0x625 b2 doit maintenant lire la valeur écrite (0x50 pour 80 A, 0x4B pour 75). Sinon, l'écriture n'a pas pris.","unite_kind":"A"},{"nom":"FCHG_CURRENT_GAIN","index":259,"mini":0,"maxi":512,"dents":null,"bits":null,"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Gain de courant de charge rapide. ⚠️ L'unité n'est connue de personne, y compris de l'auteur de la rétro-ingénierie. À ne toucher qu'en sachant ce qu'on fait.","avertissements":["⚠️ Unité inconnue : impossible de dire ce qu'une valeur donnée signifie physiquement. Noter la valeur d'origine AVANT."],"verification":null,"unite_kind":"brut"},{"nom":"TORQUE_LIMIT","index":48,"mini":0,"maxi":2760,"dents":null,"bits":null,"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de couple de traction, 0,1 Nm par pas. Lit 230,0 Nm sur la Ribelle de référence.","avertissements":["⚠️ Relever le couple sollicite davantage la transmission, la courroie et le pack. Les protections thermiques et de courant restent actives, mais elles agiront plus souvent.","⚠️ Peut sortir la moto de sa conformité à son homologation.","Une visite chez le concessionnaire annule la modification."],"verification":"0x02C octet 0-1 (couple commandé) doit pouvoir dépasser l'ancien plafond en accélération franche.","unite_kind":"nm10"},{"nom":"REGEN_TORQUE_LIMIT","index":49,"mini":0,"maxi":900,"dents":null,"bits":null,"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de couple de régénération, 0,1 Nm par pas.","avertissements":["⚠️ Une régénération plus forte freine plus fort à la décélération : le comportement de la moto CHANGE. Essayer à basse vitesse, au calme, avant de reprendre la route.","⚠️ Sur chaussée glissante, une régénération excessive peut faire décrocher la roue arrière."],"verification":"0x109 octets 4-5 (courant max de régénération) et le couple de retour sur 0x02C en décélération.","unite_kind":"nm10"},{"nom":"VSM_CONFIG_1","index":16,"mini":null,"maxi":null,"dents":null,"bits":[{"cle":"poignees-chauffantes","masque":4,"libelle":"Poignées chauffantes","reserve":"⚠️ Ne fait apparaître l'option que si le MATÉRIEL est présent. Activer le bit sur une moto sans poignées chauffantes ajoute une entrée de menu qui ne commande rien."}],"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Mot de configuration du véhicule. MODIFIABLE BIT À BIT UNIQUEMENT.","avertissements":["⚠️⚠️ IL N'EXISTE VOLONTAIREMENT AUCUN MOYEN D'ÉCRIRE LE MOT ENTIER. Ce mot empile le type de PSU (0x0760) et la variante Bluetooth (0x3000) à côté du bit visé. Y écrire la valeur 4 éteindrait d'un coup la charge rapide, l'extension d'E/S, le type de PSU et le Bluetooth. Ce n'est pas une crainte théorique : le fichier d'options d'Energica décrit OP0024 comme « valeur 4, masque 4 », et un autre outil prévient en toutes lettres qu'écrire la valeur de l'étiquette sur tout le paramètre effacerait les autres."],"verification":null,"unite_kind":"hex"},{"nom":"MAP0_TORQUE","index":52,"mini":0,"maxi":2760,"dents":null,"bits":null,"plafond_croise":"TORQUE_LIMIT","plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de couple du mode de conduite 0, 0,1 Nm par pas. Lit 1580 (158.0 Nm) sur la moto de référence 2021. C'est ce paramètre qui borne réellement le couple dans ce mode.","avertissements":["⚠️ Le relever sollicite davantage la transmission, la courroie et le pack à chaque accélération franche.","⚠️ Les protections thermiques et de courant restent actives — elles agiront simplement plus souvent, donc le bridage en usage soutenu peut arriver plus tôt qu'avant.","⚠️ Peut sortir la moto de sa conformité à son homologation.","Une visite chez le concessionnaire annule la modification."],"verification":"0x02C octets 0-1 (couple commandé) doit pouvoir dépasser l'ancien plafond en accélération franche, DANS CE MODE.","unite_kind":"nm10"},{"nom":"MAP0_PWR","index":51,"mini":0,"maxi":1710,"dents":null,"bits":null,"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de PUISSANCE COMMANDÉE du mode 0, ~77,5 W par pas. Lit 1250 sur la moto de référence 2021. ÉCHELLE MESURÉE sur cette moto par deux écritures réelles : 1450 -> 114,3 kW et 1600 -> 123,6 kW de plateau, soit 78,8 et 77,2 W/pas — 2 % d'écart.","avertissements":["⚠️ L'unité n'étant pas confirmée, l'effet d'une valeur donnée n'est pas prévisible. Noter la valeur d'origine AVANT d'écrire.","⚠️ 1450 est la plus haute valeur qu'Energica ait livrée. Le pic HOMOLOGUÉ du moteur (126 kW) correspond à ~1626 : au-delà, le plafond de commande dépasse ce que le moteur est censé encaisser et cesse de servir de garde-fou.","⚠️ LE PACK BORDE AVANT, ET C'EST MESURÉ. Il ne délivre que 400 A, soit 125,6 kW DC à pleine charge — environ 114 kW à l'arbre. Sur 518 265 points appariés, le VCU n'a JAMAIS dépassé la limite annoncée par le BMS : zéro exception. Une commande au-dessus de cette valeur n'est pas suivie, elle est seulement inscrite.","⚠️ Le gain réel se joue sur la CHARGE, pas sur ce paramètre : à 34 % de SOC le pack n'autorise que 360 A (96,9 kW DC) contre 400 A et 125,6 kW à pleine charge. C'est mesuré, et c'est plus grand que tout ce que ce réglage peut apporter.","Une visite chez le concessionnaire annule la modification."],"verification":null,"unite_kind":"kw"},{"nom":"MAP1_TORQUE","index":54,"mini":0,"maxi":2760,"dents":null,"bits":null,"plafond_croise":"TORQUE_LIMIT","plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de couple du mode de conduite 1, 0,1 Nm par pas. Lit 1950 (195.0 Nm) sur la moto de référence 2021. C'est ce paramètre qui borne réellement le couple dans ce mode.","avertissements":["⚠️ Le relever sollicite davantage la transmission, la courroie et le pack à chaque accélération franche.","⚠️ Les protections thermiques et de courant restent actives — elles agiront simplement plus souvent, donc le bridage en usage soutenu peut arriver plus tôt qu'avant.","⚠️ Peut sortir la moto de sa conformité à son homologation.","Une visite chez le concessionnaire annule la modification."],"verification":"0x02C octets 0-1 (couple commandé) doit pouvoir dépasser l'ancien plafond en accélération franche, DANS CE MODE.","unite_kind":"nm10"},{"nom":"MAP1_PWR","index":53,"mini":0,"maxi":1710,"dents":null,"bits":null,"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de PUISSANCE COMMANDÉE du mode 1, ~77,5 W par pas. Lit 1450 sur la moto de référence 2021. ÉCHELLE MESURÉE sur cette moto par deux écritures réelles : 1450 -> 114,3 kW et 1600 -> 123,6 kW de plateau, soit 78,8 et 77,2 W/pas — 2 % d'écart.","avertissements":["⚠️ L'unité n'étant pas confirmée, l'effet d'une valeur donnée n'est pas prévisible. Noter la valeur d'origine AVANT d'écrire.","⚠️ 1450 est la plus haute valeur qu'Energica ait livrée. Le pic HOMOLOGUÉ du moteur (126 kW) correspond à ~1626 : au-delà, le plafond de commande dépasse ce que le moteur est censé encaisser et cesse de servir de garde-fou.","⚠️ LE PACK BORDE AVANT, ET C'EST MESURÉ. Il ne délivre que 400 A, soit 125,6 kW DC à pleine charge — environ 114 kW à l'arbre. Sur 518 265 points appariés, le VCU n'a JAMAIS dépassé la limite annoncée par le BMS : zéro exception. Une commande au-dessus de cette valeur n'est pas suivie, elle est seulement inscrite.","⚠️ Le gain réel se joue sur la CHARGE, pas sur ce paramètre : à 34 % de SOC le pack n'autorise que 360 A (96,9 kW DC) contre 400 A et 125,6 kW à pleine charge. C'est mesuré, et c'est plus grand que tout ce que ce réglage peut apporter.","Une visite chez le concessionnaire annule la modification."],"verification":null,"unite_kind":"kw"},{"nom":"MAP2_TORQUE","index":56,"mini":0,"maxi":2760,"dents":null,"bits":null,"plafond_croise":"TORQUE_LIMIT","plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de couple du mode de conduite 2, 0,1 Nm par pas. Lit 1100 (110.0 Nm) sur la moto de référence 2021. C'est ce paramètre qui borne réellement le couple dans ce mode.","avertissements":["⚠️ Le relever sollicite davantage la transmission, la courroie et le pack à chaque accélération franche.","⚠️ Les protections thermiques et de courant restent actives — elles agiront simplement plus souvent, donc le bridage en usage soutenu peut arriver plus tôt qu'avant.","⚠️ Peut sortir la moto de sa conformité à son homologation.","Une visite chez le concessionnaire annule la modification."],"verification":"0x02C octets 0-1 (couple commandé) doit pouvoir dépasser l'ancien plafond en accélération franche, DANS CE MODE.","unite_kind":"nm10"},{"nom":"MAP2_PWR","index":55,"mini":0,"maxi":1710,"dents":null,"bits":null,"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de PUISSANCE COMMANDÉE du mode 2, ~77,5 W par pas. Lit 550 sur la moto de référence 2021. ÉCHELLE MESURÉE sur cette moto par deux écritures réelles : 1450 -> 114,3 kW et 1600 -> 123,6 kW de plateau, soit 78,8 et 77,2 W/pas — 2 % d'écart.","avertissements":["⚠️ L'unité n'étant pas confirmée, l'effet d'une valeur donnée n'est pas prévisible. Noter la valeur d'origine AVANT d'écrire.","⚠️ 1450 est la plus haute valeur qu'Energica ait livrée. Le pic HOMOLOGUÉ du moteur (126 kW) correspond à ~1626 : au-delà, le plafond de commande dépasse ce que le moteur est censé encaisser et cesse de servir de garde-fou.","⚠️ LE PACK BORDE AVANT, ET C'EST MESURÉ. Il ne délivre que 400 A, soit 125,6 kW DC à pleine charge — environ 114 kW à l'arbre. Sur 518 265 points appariés, le VCU n'a JAMAIS dépassé la limite annoncée par le BMS : zéro exception. Une commande au-dessus de cette valeur n'est pas suivie, elle est seulement inscrite.","⚠️ Le gain réel se joue sur la CHARGE, pas sur ce paramètre : à 34 % de SOC le pack n'autorise que 360 A (96,9 kW DC) contre 400 A et 125,6 kW à pleine charge. C'est mesuré, et c'est plus grand que tout ce que ce réglage peut apporter.","Une visite chez le concessionnaire annule la modification."],"verification":null,"unite_kind":"kw"},{"nom":"MAP3_TORQUE","index":58,"mini":0,"maxi":2760,"dents":null,"bits":null,"plafond_croise":"TORQUE_LIMIT","plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de couple du mode de conduite 3, 0,1 Nm par pas. Lit 900 (90.0 Nm) sur la moto de référence 2021. C'est ce paramètre qui borne réellement le couple dans ce mode.","avertissements":["⚠️ Le relever sollicite davantage la transmission, la courroie et le pack à chaque accélération franche.","⚠️ Les protections thermiques et de courant restent actives — elles agiront simplement plus souvent, donc le bridage en usage soutenu peut arriver plus tôt qu'avant.","⚠️ Peut sortir la moto de sa conformité à son homologation.","Une visite chez le concessionnaire annule la modification."],"verification":"0x02C octets 0-1 (couple commandé) doit pouvoir dépasser l'ancien plafond en accélération franche, DANS CE MODE.","unite_kind":"nm10"},{"nom":"MAP3_PWR","index":57,"mini":0,"maxi":1710,"dents":null,"bits":null,"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Plafond de PUISSANCE COMMANDÉE du mode 3, ~77,5 W par pas. Lit 1200 sur la moto de référence 2021. ÉCHELLE MESURÉE sur cette moto par deux écritures réelles : 1450 -> 114,3 kW et 1600 -> 123,6 kW de plateau, soit 78,8 et 77,2 W/pas — 2 % d'écart.","avertissements":["⚠️ L'unité n'étant pas confirmée, l'effet d'une valeur donnée n'est pas prévisible. Noter la valeur d'origine AVANT d'écrire.","⚠️ 1450 est la plus haute valeur qu'Energica ait livrée. Le pic HOMOLOGUÉ du moteur (126 kW) correspond à ~1626 : au-delà, le plafond de commande dépasse ce que le moteur est censé encaisser et cesse de servir de garde-fou.","⚠️ LE PACK BORDE AVANT, ET C'EST MESURÉ. Il ne délivre que 400 A, soit 125,6 kW DC à pleine charge — environ 114 kW à l'arbre. Sur 518 265 points appariés, le VCU n'a JAMAIS dépassé la limite annoncée par le BMS : zéro exception. Une commande au-dessus de cette valeur n'est pas suivie, elle est seulement inscrite.","⚠️ Le gain réel se joue sur la CHARGE, pas sur ce paramètre : à 34 % de SOC le pack n'autorise que 360 A (96,9 kW DC) contre 400 A et 125,6 kW à pleine charge. C'est mesuré, et c'est plus grand que tout ce que ce réglage peut apporter.","Une visite chez le concessionnaire annule la modification."],"verification":null,"unite_kind":"kw"},{"nom":"SPEED_ODO_FINALGEAR","index":255,"mini":null,"maxi":null,"dents":[13,18,38,52],"bits":null,"plafond_croise":null,"plafond_facteur":1.0,"plafond_provenance":"","objet":"Démultiplication finale, EMPAQUETÉE : octet haut = pignon avant, octet bas = couronne. Lit 4140 = 16/44 sur cette moto. Sert au calcul de la vitesse et de l'odomètre — à mettre à jour APRÈS un changement de pignon, sans quoi compteur, odomètre et bridage de vitesse sont faux du même pourcentage.","avertissements":["⚠️ Ce paramètre ne change RIEN au couple ni à la puissance. C'est le pignon lui-même qui les change ; celui-ci ne fait que dire au VCU quelle transmission il pilote.","⚠️ Le BRIDAGE DE VITESSE agit sur la vitesse CALCULÉE. Une démultiplication déclarée fausse décale le bridage réel d'autant.","⚠️ L'ODOMÈTRE aussi. Une valeur fausse fait dériver le kilométrage — ce qui se voit sur la valeur de revente et sur les échéances d'entretien.","⚠️ Ce paramètre est sur le micro A8, qui n'a jamais reçu d'écriture. Le chemin est identique à celui de l'A9 mais n'est pas éprouvé.","Une visite chez le concessionnaire annule la modification."],"verification":"Rouler, et comparer le rapport vitesse/régime relevé sur 0x104 à la nouvelle démultiplication attendue. Avant changement : 23,809 km/h pour 1000 tr/min. C'est le seul contrôle qui vaille — la relecture dit ce qui est écrit, pas si c'est juste.","unite_kind":"dents"},{"nom":"REGEN_MAP0_TRQ","index":63,"mini":0,"maxi":90,"dents":null,"bits":null,"plafond_croise":"REGEN_TORQUE_LIMIT","plafond_facteur":0.1,"plafond_provenance":"","objet":"Couple de régénération du cran 1 du guidon (quartet HAUT de 0x412 octet 4 = 0), en Nm entiers. Lit 10/20/30/40 sur cette moto pour les crans 1 à 4. Le cran 4 a été MESURÉ : saturation du couple commandé à −40 Nm sur 0x02C, conforme au déclaré.","avertissements":["⚠️ La régénération freine la ROUE ARRIÈRE SEULE. L'augmenter rapproche du blocage en décélération, et c'est sur sol glissant que ça se paie — or l'adhérence est précisément ce qu'aucune mesure sur béquille ne peut tester.","⚠️ Le cran est choisi AU GUIDON, indépendamment du mode de conduite. Modifier le cran 4 change la régén dans les quatre modes.","⚠️ Plus de régénération, c'est plus de courant renvoyé au pack. REGEN_CURRENT_LIMIT (120 A) reste actif et n'est PAS modifiable ici.","Une visite chez le concessionnaire annule la modification."],"verification":"Sur béquille : lancer la roue, lâcher le gaz, et regarder le palier de saturation de 0x02C (couple commandé négatif) — il doit se poser sur la nouvelle valeur. La saturation est LOGICIELLE, donc indépendante de la charge : c'est l'une des rares choses que la béquille mesure honnêtement.","unite_kind":"nm"},{"nom":"REGEN_MAP1_TRQ","index":64,"mini":0,"maxi":90,"dents":null,"bits":null,"plafond_croise":"REGEN_TORQUE_LIMIT","plafond_facteur":0.1,"plafond_provenance":"","objet":"Couple de régénération du cran 2 du guidon (quartet HAUT de 0x412 octet 4 = 1), en Nm entiers. Lit 10/20/30/40 sur cette moto pour les crans 1 à 4. Le cran 4 a été MESURÉ : saturation du couple commandé à −40 Nm sur 0x02C, conforme au déclaré.","avertissements":["⚠️ La régénération freine la ROUE ARRIÈRE SEULE. L'augmenter rapproche du blocage en décélération, et c'est sur sol glissant que ça se paie — or l'adhérence est précisément ce qu'aucune mesure sur béquille ne peut tester.","⚠️ Le cran est choisi AU GUIDON, indépendamment du mode de conduite. Modifier le cran 4 change la régén dans les quatre modes.","⚠️ Plus de régénération, c'est plus de courant renvoyé au pack. REGEN_CURRENT_LIMIT (120 A) reste actif et n'est PAS modifiable ici.","Une visite chez le concessionnaire annule la modification."],"verification":"Sur béquille : lancer la roue, lâcher le gaz, et regarder le palier de saturation de 0x02C (couple commandé négatif) — il doit se poser sur la nouvelle valeur. La saturation est LOGICIELLE, donc indépendante de la charge : c'est l'une des rares choses que la béquille mesure honnêtement.","unite_kind":"nm"},{"nom":"REGEN_MAP2_TRQ","index":65,"mini":0,"maxi":90,"dents":null,"bits":null,"plafond_croise":"REGEN_TORQUE_LIMIT","plafond_facteur":0.1,"plafond_provenance":"","objet":"Couple de régénération du cran 3 du guidon (quartet HAUT de 0x412 octet 4 = 2), en Nm entiers. Lit 10/20/30/40 sur cette moto pour les crans 1 à 4. Le cran 4 a été MESURÉ : saturation du couple commandé à −40 Nm sur 0x02C, conforme au déclaré.","avertissements":["⚠️ La régénération freine la ROUE ARRIÈRE SEULE. L'augmenter rapproche du blocage en décélération, et c'est sur sol glissant que ça se paie — or l'adhérence est précisément ce qu'aucune mesure sur béquille ne peut tester.","⚠️ Le cran est choisi AU GUIDON, indépendamment du mode de conduite. Modifier le cran 4 change la régén dans les quatre modes.","⚠️ Plus de régénération, c'est plus de courant renvoyé au pack. REGEN_CURRENT_LIMIT (120 A) reste actif et n'est PAS modifiable ici.","Une visite chez le concessionnaire annule la modification."],"verification":"Sur béquille : lancer la roue, lâcher le gaz, et regarder le palier de saturation de 0x02C (couple commandé négatif) — il doit se poser sur la nouvelle valeur. La saturation est LOGICIELLE, donc indépendante de la charge : c'est l'une des rares choses que la béquille mesure honnêtement.","unite_kind":"nm"},{"nom":"REGEN_MAP3_TRQ","index":66,"mini":0,"maxi":90,"dents":null,"bits":null,"plafond_croise":"REGEN_TORQUE_LIMIT","plafond_facteur":0.1,"plafond_provenance":"","objet":"Couple de régénération du cran 4 du guidon (quartet HAUT de 0x412 octet 4 = 3), en Nm entiers. Lit 10/20/30/40 sur cette moto pour les crans 1 à 4. Le cran 4 a été MESURÉ : saturation du couple commandé à −40 Nm sur 0x02C, conforme au déclaré.","avertissements":["⚠️ La régénération freine la ROUE ARRIÈRE SEULE. L'augmenter rapproche du blocage en décélération, et c'est sur sol glissant que ça se paie — or l'adhérence est précisément ce qu'aucune mesure sur béquille ne peut tester.","⚠️ Le cran est choisi AU GUIDON, indépendamment du mode de conduite. Modifier le cran 4 change la régén dans les quatre modes.","⚠️ Plus de régénération, c'est plus de courant renvoyé au pack. REGEN_CURRENT_LIMIT (120 A) reste actif et n'est PAS modifiable ici.","Une visite chez le concessionnaire annule la modification."],"verification":"Sur béquille : lancer la roue, lâcher le gaz, et regarder le palier de saturation de 0x02C (couple commandé négatif) — il doit se poser sur la nouvelle valeur. La saturation est LOGICIELLE, donc indépendante de la charge : c'est l'une des rares choses que la béquille mesure honnêtement.","unite_kind":"nm"},{"nom":"SPEED_LIMIT_SPORT","index":144,"mini":0,"maxi":280,"dents":null,"bits":null,"plafond_croise":"MOTOR_MAX_SPD","plafond_facteur":0.023812,"plafond_provenance":"23,812 km/h pour 1000 tr/min, mesuré sur 3803 points de conduite.log","objet":"Bridage de vitesse du mode SPORT. Lit 200 km/h sur la référence 2021 — et 200 correspond exactement à ce qu'Energica annonce, ce qui rend l'unité (le km/h direct) aussi sûre qu'elle peut l'être sans essai.","avertissements":["⚠️ MESURÉ : c'est le bridage logiciel qui borne à 200, pas la mécanique. Au rapport mesuré de 23,812 km/h pour 1000 tr/min, les 11 750 tr/min de MOTOR_MAX_SPD valent ~280 km/h.","Le propriétaire de cette moto rapporte ~272 km/h atteints, soit 11 423 tr/min — 97 % de MOTOR_MAX_SPD. Recoupé : à 125 kW (170 ch crête) et CdA ~0,45, la traînée demande 123 kW à 272 km/h. Les deux plafonds concordent, et c'est ainsi qu'une moto se dimensionne — on ne sur-spécifie pas la mécanique contre la puissance. Le gain sur le bridage peut donc approcher 80 km/h.","⚠️ Mais seulement EN POSITION REPLIÉE. Assis (CdA ~0,55), les 125 kW plafonnent vers 256 km/h. La position du pilote vaut ici plus de 20 km/h.","⚠️ L'écart entre les modes compte plus que le chiffre absolu : porter ECO de 85 à 280 supprime tout intérêt d'avoir trois modes.","⚠️ Au-delà de 200 km/h la moto sort de ce qu'Energica a livré, donc de son cadre d'homologation. Freinage, pneus et stabilité n'ont pas été validés là.","⚠️ L'autonomie s'effondre : la traînée croît au cube de la vitesse. 60 kW à 200 km/h contre 27 kW à 150 — plus du double pour 50 km/h de plus.","Une visite chez le concessionnaire annule la modification."],"verification":"0x104 (champ de bits 32-44, /10) doit pouvoir dépasser l'ancien plafond dans CE mode. Le régime sur les bits 45-59 suit à 23,812 km/h pour 1000 tr/min.","unite_kind":"kmh"},{"nom":"SPEED_LIMIT","index":145,"mini":0,"maxi":280,"dents":null,"bits":null,"plafond_croise":"MOTOR_MAX_SPD","plafond_facteur":0.023812,"plafond_provenance":"23,812 km/h pour 1000 tr/min, mesuré sur 3803 points de conduite.log","objet":"Bridage de vitesse du mode NORMAL. Lit 177 km/h sur la référence 2021 — et 177 correspond exactement à ce qu'Energica annonce, ce qui rend l'unité (le km/h direct) aussi sûre qu'elle peut l'être sans essai.","avertissements":["⚠️ MESURÉ : c'est le bridage logiciel qui borne à 200, pas la mécanique. Au rapport mesuré de 23,812 km/h pour 1000 tr/min, les 11 750 tr/min de MOTOR_MAX_SPD valent ~280 km/h.","Le propriétaire de cette moto rapporte ~272 km/h atteints, soit 11 423 tr/min — 97 % de MOTOR_MAX_SPD. Recoupé : à 125 kW (170 ch crête) et CdA ~0,45, la traînée demande 123 kW à 272 km/h. Les deux plafonds concordent, et c'est ainsi qu'une moto se dimensionne — on ne sur-spécifie pas la mécanique contre la puissance. Le gain sur le bridage peut donc approcher 80 km/h.","⚠️ Mais seulement EN POSITION REPLIÉE. Assis (CdA ~0,55), les 125 kW plafonnent vers 256 km/h. La position du pilote vaut ici plus de 20 km/h.","⚠️ L'écart entre les modes compte plus que le chiffre absolu : porter ECO de 85 à 280 supprime tout intérêt d'avoir trois modes.","⚠️ Au-delà de 200 km/h la moto sort de ce qu'Energica a livré, donc de son cadre d'homologation. Freinage, pneus et stabilité n'ont pas été validés là.","⚠️ L'autonomie s'effondre : la traînée croît au cube de la vitesse. 60 kW à 200 km/h contre 27 kW à 150 — plus du double pour 50 km/h de plus.","Une visite chez le concessionnaire annule la modification."],"verification":"0x104 (champ de bits 32-44, /10) doit pouvoir dépasser l'ancien plafond dans CE mode. Le régime sur les bits 45-59 suit à 23,812 km/h pour 1000 tr/min.","unite_kind":"kmh"},{"nom":"SPEED_LIMIT_ECO","index":146,"mini":0,"maxi":280,"dents":null,"bits":null,"plafond_croise":"MOTOR_MAX_SPD","plafond_facteur":0.023812,"plafond_provenance":"23,812 km/h pour 1000 tr/min, mesuré sur 3803 points de conduite.log","objet":"Bridage de vitesse du mode ECO. Lit 85 km/h sur la référence 2021 — et 85 correspond exactement à ce qu'Energica annonce, ce qui rend l'unité (le km/h direct) aussi sûre qu'elle peut l'être sans essai.","avertissements":["⚠️ MESURÉ : c'est le bridage logiciel qui borne à 200, pas la mécanique. Au rapport mesuré de 23,812 km/h pour 1000 tr/min, les 11 750 tr/min de MOTOR_MAX_SPD valent ~280 km/h.","Le propriétaire de cette moto rapporte ~272 km/h atteints, soit 11 423 tr/min — 97 % de MOTOR_MAX_SPD. Recoupé : à 125 kW (170 ch crête) et CdA ~0,45, la traînée demande 123 kW à 272 km/h. Les deux plafonds concordent, et c'est ainsi qu'une moto se dimensionne — on ne sur-spécifie pas la mécanique contre la puissance. Le gain sur le bridage peut donc approcher 80 km/h.","⚠️ Mais seulement EN POSITION REPLIÉE. Assis (CdA ~0,55), les 125 kW plafonnent vers 256 km/h. La position du pilote vaut ici plus de 20 km/h.","⚠️ L'écart entre les modes compte plus que le chiffre absolu : porter ECO de 85 à 280 supprime tout intérêt d'avoir trois modes.","⚠️ Au-delà de 200 km/h la moto sort de ce qu'Energica a livré, donc de son cadre d'homologation. Freinage, pneus et stabilité n'ont pas été validés là.","⚠️ L'autonomie s'effondre : la traînée croît au cube de la vitesse. 60 kW à 200 km/h contre 27 kW à 150 — plus du double pour 50 km/h de plus.","Une visite chez le concessionnaire annule la modification."],"verification":"0x104 (champ de bits 32-44, /10) doit pouvoir dépasser l'ancien plafond dans CE mode. Le régime sur les bits 45-59 suit à 23,812 km/h pour 1000 tr/min.","unite_kind":"kmh"}],"table_base":16407,"tables_portees":[4102,4104,4106,4112,4114,4117,4118,4119,8199,8208,12293,16391,16402,16406,16407,20487,20490,20496,20498,20502,20503,24597,24598,24599,61450,61451,61452,61453]}</script>
+
+<script id="emce-core">
+(function (global) {
+  "use strict";
+  function buildCore(D) {
+
+    /* ============================ ISOTP étendu ============================ */
+    var ADRESSE_TESTEUR = 0xF1;
+    var ADRESSES_CIBLES = { A8: 0xA8, A9: 0xA9 };
+    var ID_REQUETE = 0x7C0;
+    var ID_REPONSE = 0x7E0;
+    var MAX_SF = 6, MAX_FF = 5, MAX_CF = 6;
+    var PREMIER_NUMERO_CF = 0;
+
+    function trameControleFlux(cible) {
+      var f = new Uint8Array(8); f[0] = ADRESSES_CIBLES[cible];
+      f[1] = 0x30; f[2] = 0xFF; f[3] = 0x00; return f;
+    }
+    function trameSimple(cible, charge) {
+      if (charge.length > MAX_SF) throw new Error("isotp: " + charge.length + " octets ne tiennent pas dans une trame simple");
+      var f = new Uint8Array(8); f[0] = ADRESSES_CIBLES[cible]; f[1] = charge.length;
+      for (var i = 0; i < charge.length; i++) f[2 + i] = charge[i];
+      return f;
+    }
+    function tramesSegmentees(cible, charge) {
+      var adr = ADRESSES_CIBLES[cible], n = charge.length;
+      if (n <= MAX_SF) throw new Error("isotp: charge assez courte pour une trame simple");
+      if (n > 0xFFF) throw new Error("isotp: " + n + " octets dépassent les 12 bits");
+      var sorties = [];
+      var ff = new Uint8Array(8); ff[0] = adr; ff[1] = 0x10 | (n >> 8); ff[2] = n & 0xFF;
+      for (var i = 0; i < MAX_FF && i < n; i++) ff[3 + i] = charge[i];
+      sorties.push(ff);
+      var seq = PREMIER_NUMERO_CF;
+      for (var o = MAX_FF; o < n; o += MAX_CF) {
+        var cf = new Uint8Array(8); cf[0] = adr; cf[1] = 0x20 | (seq & 0x0F);
+        var morceau = charge.slice(o, o + MAX_CF);
+        for (var j = 0; j < morceau.length; j++) cf[2 + j] = morceau[j];
+        sorties.push(cf); seq++;
+      }
+      return sorties;
+    }
+    function lireControleFlux(trame) {
+      if (trame.length < 4 || trame[0] !== ADRESSE_TESTEUR || (trame[1] & 0xF0) !== 0x30) return null;
+      var et = { 0: "CTS", 1: "ATTENDRE", 2: "DEBORDEMENT" }[trame[1] & 0x0F];
+      if (!et) return null;
+      var sep;
+      if (trame[3] <= 0x7F) sep = trame[3];
+      else if (trame[3] >= 0xF1 && trame[3] <= 0xF9) sep = 1;
+      else sep = 127;
+      return { etat: et, blockSize: trame[2], separationMs: sep };
+    }
+    function Reassembleur(maxOctets) {
+      this.maxOctets = maxOctets || 64;
+      this._reset();
+    }
+    Reassembleur.prototype._reset = function () {
+      this.tampon = []; this.attendu = 0; this.seq = PREMIER_NUMERO_CF; this.enCours = false;
+    };
+    Reassembleur.prototype.alimenter = function (trame) {
+      if (trame.length < 2) return { genre: "ignoree", raison: "trame plus courte qu'une adresse et un PCI" };
+      if (trame[0] !== ADRESSE_TESTEUR) return { genre: "ignoree", raison: "adressée à 0x" + trame[0].toString(16).toUpperCase() + ", pas au testeur" };
+      var pci = trame[1], genre = pci >> 4;
+      if (genre === 0x0) {
+        var n = pci & 0x0F;
+        if (n === 0) return { genre: "ignoree", raison: "trame simple annonçant zéro octet" };
+        if (trame.length < 2 + n) return { genre: "ignoree", raison: "trame simple annonce " + n + " octets, en porte " + (trame.length - 2) };
+        this._reset();
+        return { genre: "charge", charge: trame.slice(2, 2 + n) };
+      }
+      if (genre === 0x1) {
+        if (trame.length < 3) return { genre: "ignoree", raison: "First Frame sans son octet de longueur" };
+        var total = ((pci & 0x0F) << 8) | trame[2];
+        if (total <= MAX_SF) return { genre: "ignoree", raison: "First Frame annonçant " + total + " octets, qui tenaient en trame simple" };
+        if (total > this.maxOctets) { this._reset(); return { genre: "abandonnee", raison: "First Frame annonce " + total + " octets, au-dessus du plafond de " + this.maxOctets }; }
+        this._reset(); this.enCours = true; this.attendu = total;
+        var take = Math.min(MAX_FF, total);
+        for (var i = 0; i < take; i++) this.tampon.push(trame[3 + i]);
+        return { genre: "multi", longueurTotale: total };
+      }
+      if (genre === 0x2) {
+        if (!this.enCours) return { genre: "ignoree", raison: "Consecutive Frame d'un transfert qu'on ne suit pas" };
+        var recu = pci & 0x0F;
+        if (recu !== (this.seq & 0x0F)) { this._reset(); return { genre: "abandonnee", raison: "séquence " + recu + " reçue, " + (this.seq & 0x0F) + " attendue" }; }
+        var reste = this.attendu - this.tampon.length;
+        var dispo = trame.length - 2;
+        var attenduIci = Math.min(MAX_CF, reste);
+        if (dispo < attenduIci) { this._reset(); return { genre: "abandonnee", raison: "Consecutive Frame porte " + dispo + " octets, " + attenduIci + " attendus" }; }
+        for (var k = 0; k < attenduIci; k++) this.tampon.push(trame[2 + k]);
+        this.seq++;
+        if (this.tampon.length >= this.attendu) { var charge = this.tampon.slice(0, this.attendu); this._reset(); return { genre: "charge", charge: charge }; }
+        return { genre: "ignoree", raison: "Consecutive Frame accumulée" };
+      }
+      if (genre === 0x3) return { genre: "ignoree", raison: "contrôle de flux" };
+      return { genre: "ignoree", raison: "PCI inconnu 0x" + genre.toString(16) };
+    };
+
+    /* ============================ KWP ============================ */
+    var SERVICE_DEMARRER_SESSION = 0x10;
+    var SERVICE_TESTER_PRESENT = 0x3E;
+    var SERVICE_LIRE_PAR_IDENTIFIANT = 0x22;
+    var SESSION_STANDARD = 0x81;
+    var BANQUE_CALIBRATION = 1;
+    var NRC = {
+      0x10: "rejet général", 0x11: "service non pris en charge", 0x12: "sous-fonction non prise en charge",
+      0x13: "longueur de message incorrecte ou format invalide", 0x21: "calculateur occupé, réessayer",
+      0x22: "conditions non réunies", 0x24: "séquence de requêtes incorrecte", 0x31: "requête hors plage",
+      0x33: "accès sécurité refusé", 0x35: "clé invalide", 0x36: "trop de tentatives",
+      0x37: "délai d'attente requis non écoulé", 0x78: "réponse en attente"
+    };
+    var NRC_REPONSE_EN_ATTENTE = 0x78;
+
+    function identifiant(banque, index) { return (banque << 12) | index; }
+    function identifiantCalibration(index) { return 0x1000 | index; }
+
+    function construireLecture(cible, req) {
+      var charge;
+      if (req.kind === "session") charge = [SERVICE_DEMARRER_SESSION, SESSION_STANDARD];
+      else if (req.kind === "tester") charge = [SERVICE_TESTER_PRESENT];
+      else if (req.kind === "lire") {
+        var id = identifiant(req.banque, req.index);
+        charge = [SERVICE_LIRE_PAR_IDENTIFIANT, (id >> 8) & 0xFF, id & 0xFF];
+      } else throw new Error("kwp: type de requête inconnu");
+      return trameSimple(cible, charge);
+    }
+    function sessionOuverte(charge) { return charge.length >= 1 && charge[0] === 0x50; }
+    function decrireNrc(code) { return NRC[code] || ("code inconnu 0x" + code.toString(16).toUpperCase().padStart(2, "0")); }
+
+    function decoderLecture(charge, identifiantAttendu) {
+      if (!charge || charge.length === 0) return { type: "incomprise", raison: "charge utile vide" };
+      if (charge[0] === 0x7F) {
+        if (charge.length < 3) return { type: "incomprise", raison: "réponse négative sans service ni code" };
+        return { type: "refus", service: charge[1], nrc: charge[2], description: decrireNrc(charge[2]) };
+      }
+      if (charge[0] !== 0x62) return { type: "incomprise", raison: "la réponse nomme le service 0x" + charge[0].toString(16) + ", pas 0x62" };
+      if (charge.length < 3) return { type: "incomprise", raison: "réponse positive sans écho complet de l'identifiant" };
+      var recu = (charge[1] << 8) | charge[2];
+      if (recu !== identifiantAttendu) return { type: "mauvais", attendu: identifiantAttendu, recu: recu };
+      if (charge.length === 3) return { type: "incomprise", raison: "identifiant renvoyé sans enregistrement derrière" };
+      return { type: "enregistrement", identifiant: recu, octets: charge.slice(3) };
+    }
+    function interpreter(octets, largeurAttendue, signe) {
+      var nonSigne = 0;
+      for (var i = 0; i < octets.length; i++) nonSigne = nonSigne * 256 + octets[i];
+      var bits = octets.length * 8;
+      var valSignee = (octets.length && nonSigne >= Math.pow(2, bits - 1)) ? nonSigne - Math.pow(2, bits) : nonSigne;
+      var hexa = octets.map(function (b) { return b.toString(16).toUpperCase().padStart(2, "0"); }).join(" ");
+      if (largeurAttendue == null) return { hex: hexa, nonSigne: nonSigne, signe: valSignee, valeur: null, largeurIncoherente: false };
+      if (octets.length !== largeurAttendue) return { hex: hexa, nonSigne: nonSigne, signe: valSignee, valeur: null, largeurIncoherente: true };
+      return { hex: hexa, nonSigne: nonSigne, signe: valSignee, valeur: signe ? valSignee : nonSigne, largeurIncoherente: false };
+    }
+
+    /* ============================ PARAMS / TABLES ============================ */
+    var LARGEURS = { BYTE: 1, BOOL: 1, WORD: 2 };
+    var INDEX_TABLE_UC = 276, INDEX_TABLE_US = 277;
+
+    var BASE = (function () {
+      var m = new Map();
+      for (var i = 0; i < D.base.length; i++) {
+        var e = D.base[i];
+        m.set(e[0], { i: e[0], n: e[1], t: e[2], s: !!e[3], m: e[4], sec: e[5] });
+      }
+      return m;
+    })();
+
+    function _fnv(s) {
+      var h = 0x811C9DC5;
+      for (var i = 0; i < s.length; i++) {
+        h = (h ^ s.charCodeAt(i)) >>> 0;
+        h = Math.imul(h, 0x01000193) >>> 0;
+      }
+      return (h >>> 0).toString(16).padStart(8, "0");
+    }
+    function empreinte(table) {
+      var idx = Array.from(table.keys()).sort(function (a, b) { return a - b; });
+      var s = "";
+      for (var i = 0; i < idx.length; i++) {
+        var p = table.get(idx[i]);
+        s += p.i + "\t" + p.n + "\t" + p.t + "\t" + (p.s ? "S" : "U") + "\t" + p.m + "\n";
+      }
+      return _fnv(s);
+    }
+    function tablePour(tt) {
+      var entree = D.tables[String(tt)];
+      if (!entree) return null;
+      var table = new Map();
+      BASE.forEach(function (v, k) { table.set(k, { i: v.i, n: v.n, t: v.t, s: v.s, m: v.m }); });
+      var delta = entree.delta;
+      for (var d = 0; d < delta.length; d++) {
+        var ligne = delta[d], m;
+        if ((m = /^\+\s+(\d+)\s+(\S+)\s+(BYTE|WORD|BOOL)\s+([SU])\s+(A8|A9)$/.exec(ligne))) {
+          var idx = +m[1];
+          table.set(idx, { i: idx, n: m[2], t: m[3], s: m[4] === "S", m: m[5] });
+        } else if ((m = /^-\s+(\d+)$/.exec(ligne))) {
+          table.delete(+m[1]);
+        } else if ((m = /^(\d+)\s+(\S+)(?:\s+([SU]))?$/.exec(ligne))) {
+          var idx2 = +m[1], base = table.get(idx2);
+          if (!base) throw new Error("table " + tt + " : la ligne « " + ligne + " » renomme l'index " + idx2 + ", absent de la base");
+          var signe = m[3] ? (m[3] === "S") : base.s;
+          table.set(idx2, { i: idx2, n: m[2], t: base.t, s: signe, m: base.m });
+        } else {
+          throw new Error("table " + tt + " : ligne de delta non reconnue — " + ligne);
+        }
+      }
+      var calc = empreinte(table);
+      if (calc !== entree.fp) throw new Error("table " + tt + " : empreinte " + calc + ", " + entree.fp + " enregistrée — données corrompues");
+      return table;
+    }
+    function tablesPortees() { return Object.keys(D.tables).map(Number).sort(function (a, b) { return a - b; }); }
+
+    var NON_LU = "non_lu", INCONNUE = "inconnue", DIVERGENTE = "divergente", INUTILISABLE = "inutilisable", OUVERTE = "ouverte";
+
+    function evaluerGarde(typeUc, typeUs, ucLisible, usLisible) {
+      if (ucLisible === undefined) ucLisible = true;
+      if (usLisible === undefined) usLisible = true;
+      if (!ucLisible || !usLisible) {
+        return { etat: INUTILISABLE, ecriturePermise: false, explication: "Un micro a répondu un enregistrement que la colonne de largeur interdit : il n'a nommé aucune table.", remede: "Refaire le balayage.", typeUc: typeUc, typeUs: typeUs, microsConfirmes: new Set() };
+      }
+      if (typeUc == null && typeUs == null) {
+        return { etat: NON_LU, ecriturePermise: false, explication: "Aucun des deux micros n'a encore dit quelle table il exécute.", remede: "Une lecture suffit : lancer le balayage.", typeUc: null, typeUs: null, microsConfirmes: new Set() };
+      }
+      var connus = [];
+      if (typeUc != null) connus.push(typeUc);
+      if (typeUs != null) connus.push(typeUs);
+      var manquantes = [];
+      for (var i = 0; i < connus.length; i++) if (!tablePour(connus[i])) manquantes.push(String(connus[i]));
+      if (manquantes.length) {
+        return { etat: INCONNUE, ecriturePermise: false, explication: "La moto annonce la table " + manquantes.join(", ") + ", que ce logiciel ne porte pas.", remede: "Extraire la table de votre outil de service Energica et l'ajouter aux données.", typeUc: typeUc, typeUs: typeUs, microsConfirmes: new Set() };
+      }
+      if (typeUc != null && typeUs != null && typeUc !== typeUs) {
+        return { etat: DIVERGENTE, ecriturePermise: false, explication: "Les deux micros annoncent des tables DIFFÉRENTES : l'A9 dit " + typeUc + ", l'A8 dit " + typeUs + ".", remede: "Ne rien écrire. Faire vérifier la cohérence des EEPROM.", typeUc: typeUc, typeUs: typeUs, microsConfirmes: new Set() };
+      }
+      var t = connus[0];
+      var confirmes = new Set();
+      if (typeUc != null) confirmes.add("A9");
+      if (typeUs != null) confirmes.add("A8");
+      var manquant = typeUs == null ? "l'A8" : (typeUc == null ? "l'A9" : null);
+      var detail = manquant ? " (" + manquant + " n'a pas répondu ; un micro muet garde le bénéfice du doute)" : "";
+      return { etat: OUVERTE, ecriturePermise: true, explication: "Table " + t + ", portée par ce logiciel" + detail + ".", remede: "", typeUc: typeUc, typeUs: typeUs, microsConfirmes: confirmes };
+    }
+
+    /* ============================ WRITE (pur) ============================ */
+    var SERVICE_SECURITY_ACCESS = 0x27;
+    var SERVICE_ECRIRE_PAR_IDENTIFIANT = 0x2E;
+    var SOUS_FONCTION_GRAINE = 0x01, SOUS_FONCTION_CLE = 0x02;
+
+    function clePourGraine(graine) {
+      var v = graine >>> 0;
+      var e = (((v & 0xAAAAAAAA) >>> 1) | ((v & 0x55555555) << 1)) >>> 0;
+      return (e + 0xC1A0BABE) >>> 0;
+    }
+    function trameGraine(micro) { return trameWrite(micro, [SERVICE_SECURITY_ACCESS, SOUS_FONCTION_GRAINE]); }
+    function trameCle(micro, cle) { return trameWrite(micro, [SERVICE_SECURITY_ACCESS, SOUS_FONCTION_CLE, (cle >>> 24) & 0xFF, (cle >>> 16) & 0xFF, (cle >>> 8) & 0xFF, cle & 0xFF]); }
+    function trameEcriture(micro, plan) { return trameWrite(micro, [SERVICE_ECRIRE_PAR_IDENTIFIANT, (plan.identifiant >> 8) & 0xFF, plan.identifiant & 0xFF].concat(plan.octets)); }
+    function trameWrite(micro, charge) {
+      if (charge.length > MAX_SF) throw new Error("write: charge de " + charge.length + " octets — le multi-trames n'est pas construit ici");
+      return trameSimple(micro, charge);
+    }
+    function decoderReponseSecurite(charge) {
+      if (!charge || charge.length === 0) return ["incomprise", "charge vide"];
+      if (charge[0] === 0x7F) {
+        if (charge.length < 3) return ["incomprise", "réponse négative tronquée"];
+        return ["refus", { nrc: charge[2], texte: decrireNrc(charge[2]) }];
+      }
+      if (charge[0] !== SERVICE_SECURITY_ACCESS + 0x40) return ["incomprise", "la réponse nomme 0x" + charge[0].toString(16) + ", pas 0x67"];
+      if (charge.length >= 6 && charge[1] === SOUS_FONCTION_GRAINE) return ["graine", ((charge[2] << 24) | (charge[3] << 16) | (charge[4] << 8) | charge[5]) >>> 0];
+      if (charge.length >= 2 && charge[1] === SOUS_FONCTION_CLE) return ["deverrouille", null];
+      if (charge.length >= 2 && charge[1] === SOUS_FONCTION_GRAINE) return ["deverrouille", null];
+      return ["incomprise", "sous-fonction 0x" + charge[1].toString(16) + " inattendue"];
+    }
+    function decoderReponseEcriture(charge, identifiantAttendu) {
+      if (!charge || charge.length === 0) return ["incomprise", "charge vide"];
+      if (charge[0] === 0x7F) {
+        if (charge.length < 3) return ["incomprise", "réponse négative tronquée"];
+        if (charge[2] === NRC_REPONSE_EN_ATTENTE) return ["attente", { nrc: charge[2], texte: decrireNrc(charge[2]) }];
+        return ["refus", { nrc: charge[2], texte: decrireNrc(charge[2]) }];
+      }
+      if (charge[0] !== SERVICE_ECRIRE_PAR_IDENTIFIANT + 0x40) return ["incomprise", "la réponse nomme 0x" + charge[0].toString(16) + ", pas 0x6E"];
+      if (charge.length >= 3) {
+        var recu = (charge[1] << 8) | charge[2];
+        if (recu !== identifiantAttendu) return ["incomprise", "acquittement pour l'identifiant 0x" + recu.toString(16) + ", 0x" + identifiantAttendu.toString(16) + " demandé"];
+      }
+      return ["accepte", null];
+    }
+    function dentsDe(v) { return [(v >> 8) & 0xFF, v & 0xFF]; }
+
+    function fmtUnite(c, v) {
+      switch (c.unite_kind) {
+        case "A": return v + " A";
+        case "brut": return v + " (brut)";
+        case "nm10": return (v / 10).toFixed(1) + " Nm";
+        case "kw": return v + " ≈ " + (v * 77.5 / 1000).toFixed(1) + " kW commandés";
+        case "hex": return "0x" + v.toString(16).toUpperCase().padStart(4, "0");
+        case "dents": { var av = (v >> 8) & 0xFF, cr = v & 0xFF; return av + " dents avant / " + cr + " couronne (rapport " + (cr / Math.max(av, 1)).toFixed(3) + ")"; }
+        case "nm": return v + " Nm";
+        case "kmh": return v + " km/h";
+        default: return String(v);
+      }
+    }
+
+    var CIBLES = D.targets;
+    function cible(nom) { for (var i = 0; i < CIBLES.length; i++) if (CIBLES[i].nom === nom) return CIBLES[i]; return null; }
+    function nomsModifiables() { return CIBLES.map(function (c) { return c.nom; }); }
+
+    function planifier(nom, demande, valeurAttendue, table, verdict, valeursLues, facteurVitesse) {
+      var c = cible(nom);
+      if (!c) return { ok: false, raison: "« " + nom + " » n'est pas sur l'allowlist.", remede: "Paramètres modifiables : " + nomsModifiables().join(", ") + "." };
+      if (!verdict.ecriturePermise) return { ok: false, raison: "Garde de table : " + verdict.explication, remede: verdict.remede };
+      var estBits = !!(c.bits && c.bits.length);
+      if (!estBits && demande === valeurAttendue) return { ok: false, raison: "« " + nom + " » vaut déjà " + valeurAttendue + " : il n'y a rien à écrire.", remede: "Une écriture sans changement consommerait une tentative SecurityAccess." };
+      var p = table ? table.get(c.index) : null;
+      if (p && verdict.microsConfirmes && verdict.microsConfirmes.size && !verdict.microsConfirmes.has(p.m)) {
+        return { ok: false, raison: "Le micro " + p.m + ", qui détient « " + c.nom + " », n'a PAS dit quelle table il exécute.", remede: "Refaire le balayage jusqu'à ce que le " + p.m + " réponde." };
+      }
+      if (!p) return { ok: false, raison: "L'index " + c.index + " n'existe pas dans la table de cette moto.", remede: "Refaire un balayage." };
+      if (p.n !== c.nom) return { ok: false, raison: "⚠️ SUR LA TABLE DE CETTE MOTO, L'INDEX " + c.index + " S'APPELLE « " + p.n + " », PAS « " + c.nom + " ».", remede: "Ne rien écrire : la relecture confirmerait quand même." };
+      var largeur = LARGEURS[p.t];
+      if (valeurAttendue != null && valeurAttendue < 0) return { ok: false, raison: "La valeur attendue (" + valeurAttendue + ") est négative.", remede: "Le compare-and-swap travaille sur des octets NON SIGNÉS." };
+      var nouvelle, desc;
+      if (estBits) {
+        if (!(Array.isArray(demande) && demande.length === 2)) return { ok: false, raison: "« " + c.nom + " » se modifie BIT À BIT.", remede: "Bits disponibles : " + c.bits.map(function (b) { return b.cle; }).join(", ") };
+        var cleBit = demande[0], actif = !!demande[1], bit = null;
+        for (var i = 0; i < c.bits.length; i++) if (c.bits[i].cle === cleBit) bit = c.bits[i];
+        if (!bit) return { ok: false, raison: "Bit « " + cleBit + " » inconnu sur " + c.nom + ".", remede: "Bits disponibles : " + c.bits.map(function (b) { return b.cle; }).join(", ") };
+        nouvelle = actif ? (valeurAttendue | bit.masque) : (valeurAttendue & ~bit.masque);
+        nouvelle &= (1 << (largeur * 8)) - 1;
+        desc = c.nom + " : " + bit.libelle + " -> " + (actif ? "activé" : "désactivé") + " (0x" + valeurAttendue.toString(16).toUpperCase().padStart(4, "0") + " -> 0x" + nouvelle.toString(16).toUpperCase().padStart(4, "0") + ")";
+      } else {
+        if (typeof demande !== "number") return { ok: false, raison: "« " + c.nom + " » attend un entier." };
+        if (c.dents) {
+          var d = c.dents, dd = dentsDe(demande);
+          if (dd[0] < d[0] || dd[0] > d[1]) return { ok: false, raison: "Pignon avant " + dd[0] + " hors des bornes " + d[0] + ".." + d[1] + ".", remede: "L'octet HAUT est le pignon avant." };
+          if (dd[1] < d[2] || dd[1] > d[3]) return { ok: false, raison: "Couronne " + dd[1] + " hors des bornes " + d[2] + ".." + d[3] + ".", remede: "L'octet BAS est la couronne." };
+        }
+        if (c.mini != null && !(c.mini <= demande && demande <= c.maxi)) return { ok: false, raison: demande + " est hors des bornes " + c.mini + ".." + c.maxi + " pour " + c.nom + " (" + fmtUnite(c, c.mini) + " à " + fmtUnite(c, c.maxi) + ").", remede: "Ces bornes sont une politique de ce logiciel." };
+        if (c.plafond_croise) {
+          var lue = (valeursLues || {})[c.plafond_croise];
+          if (lue == null) return { ok: false, raison: c.nom + " est borné par " + c.plafond_croise + ", dont la valeur n'a pas été lue sur cette moto.", remede: "Refaire le balayage." };
+          var facteur = (c.plafond_croise === "MOTOR_MAX_SPD" && facteurVitesse != null) ? facteurVitesse : c.plafond_facteur;
+          var plafond = lue * facteur;
+          if (demande > plafond) {
+            var conv = facteur === 1.0 ? "" : " (soit " + Math.round(plafond) + " après conversion — " + (c.plafond_croise === "MOTOR_MAX_SPD" && facteurVitesse != null ? "facteur recalculé depuis la transmission du balayage" : c.plafond_provenance) + ")";
+            return { ok: false, raison: demande + " (" + fmtUnite(c, demande) + ") dépasse le plafond imposé par " + c.plafond_croise + ", qui vaut " + lue + " sur CETTE moto" + conv + ".", remede: "Soit viser au plus " + Math.floor(plafond) + ", soit relever d'abord " + c.plafond_croise + "." };
+          }
+        }
+        nouvelle = demande;
+        desc = c.nom + " : " + fmtUnite(c, valeurAttendue) + " -> " + fmtUnite(c, nouvelle);
+      }
+      if (nouvelle < 0 || nouvelle >= (1 << (largeur * 8))) return { ok: false, raison: nouvelle + " ne tient pas sur les " + largeur + " octet(s) de ce paramètre." };
+      var octets = [];
+      for (var s = (largeur - 1) * 8; s >= 0; s -= 8) octets.push((nouvelle >>> s) & 0xFF);
+      return { ok: true, plan: { cible: c, micro: p.m, index: c.index, identifiant: identifiantCalibration(c.index), largeur: largeur, valeurAttendue: valeurAttendue, valeurNouvelle: nouvelle, octets: octets, description: desc } };
+    }
+
+    return {
+      isotp: { ADRESSE_TESTEUR: ADRESSE_TESTEUR, ADRESSES_CIBLES: ADRESSES_CIBLES, ID_REQUETE: ID_REQUETE, ID_REPONSE: ID_REPONSE, MAX_SF: MAX_SF, MAX_FF: MAX_FF, MAX_CF: MAX_CF, PREMIER_NUMERO_CF: PREMIER_NUMERO_CF, trameControleFlux: trameControleFlux, trameSimple: trameSimple, tramesSegmentees: tramesSegmentees, lireControleFlux: lireControleFlux, Reassembleur: Reassembleur },
+      kwp: { identifiant: identifiant, identifiantCalibration: identifiantCalibration, construireLecture: construireLecture, sessionOuverte: sessionOuverte, decrireNrc: decrireNrc, decoderLecture: decoderLecture, interpreter: interpreter, NRC: NRC, NRC_REPONSE_EN_ATTENTE: NRC_REPONSE_EN_ATTENTE, BANQUE_CALIBRATION: BANQUE_CALIBRATION },
+      params: { BASE: BASE, LARGEURS: LARGEURS, INDEX_TABLE_UC: INDEX_TABLE_UC, INDEX_TABLE_US: INDEX_TABLE_US, tablePour: tablePour, tablesPortees: tablesPortees, evaluerGarde: evaluerGarde, empreinte: empreinte, NON_LU: NON_LU, INCONNUE: INCONNUE, DIVERGENTE: DIVERGENTE, INUTILISABLE: INUTILISABLE, OUVERTE: OUVERTE },
+      write: { clePourGraine: clePourGraine, trameGraine: trameGraine, trameCle: trameCle, trameEcriture: trameEcriture, decoderReponseSecurite: decoderReponseSecurite, decoderReponseEcriture: decoderReponseEcriture, dentsDe: dentsDe, cible: cible, nomsModifiables: nomsModifiables, planifier: planifier, fmtUnite: fmtUnite, CIBLES: CIBLES }
+    };
+  }
+  global.__emceCore = buildCore;
+})(typeof globalThis !== "undefined" ? globalThis : window);
+</script>
+
+<script id="emce-app">
+(function () {
+  "use strict";
+
+  var DATA = JSON.parse(document.getElementById("emce-data").textContent);
+  var CORE = __emceCore(DATA);
+
+  /* ------------------------- constantes transport ------------------------- */
+  var DELAI_REPONSE_MS = 400;
+  var DELAI_APRES_ATTENTE_MS = 500;
+  var MAX_ATTENTES = 5;
+  var CADENCE_MS = 10;
+  var SESSION_INACTIVE_MS = 1500;
+  var REPOS_SECURITE_MS = 3000;
+
+  var SERVICE_CANDIDATES = [
+    "49535343-fe7d-4ae5-8fa9-9fafd205e455",
+    "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+    "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+    "0000ffe0-0000-1000-8000-00805f9b34fb"
+  ];
+  var TX_CANDIDATES = [
+    "49535343-1e4d-4bd9-ba61-23c647249616",
+    "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f",
+    "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+    "0000ffe1-0000-1000-8000-00805f9b34fb"
+  ];
+  var RX_CANDIDATES = [
+    "49535343-8841-43f4-a8d4-ecbe34729bb3",
+    "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f",
+    "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+    "0000ffe1-0000-1000-8000-00805f9b34fb"
+  ];
+
+  /* ------------------------- état global ------------------------- */
+  var conn = { device: null, server: null, tx: null, rx: null };
+  var transport = new Transport();
+  var kwpClient = new KwpClient(transport);
+  var teleState = { valeurs: {} };
+  var pics = {};
+  var rec = { on: false, t0: 0, samples: [], odom0: null, dernier: 0 };
+  var monitor = { actif: false, arret: false };
+  var lastSweep = null;
+  var sweepAbort = false;
+  var auditLog = [];
+  var autoTimer = null;
+  var profiles = {};
+  var idxBase = {};
+  var plafondsConnus = {};
+
+  function now() { return performance.now(); }
+  function delay(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function noterPic(cle, v) {
+    if (v == null) return;
+    var p = pics[cle];
+    if (!p) pics[cle] = { max: v, min: v };
+    else { if (v > p.max) p.max = v; if (v < p.min) p.min = v; }
+  }
+  function $(id) { return document.getElementById(id); }
+  function asciiBytes(s) { var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 0xFF; return u; }
+  function toHex(bytes) { var out = []; for (var i = 0; i < bytes.length; i++) out.push((bytes[i] < 16 ? "0" : "") + bytes[i].toString(16).toUpperCase()); return out.join(" "); }
+  function bytesToUintBE(bytes) { var v = 0; for (var i = 0; i < bytes.length; i++) v = v * 256 + bytes[i]; return v; }
+
+  function log(msg, cls) {
+    var pre = $("log"); if (!pre) return;
+    var t = new Date().toLocaleTimeString("fr-FR", { hour12: false });
+    var d = document.createElement("div");
+    d.textContent = "[" + t + "] " + msg;
+    if (cls) d.className = cls;
+    pre.appendChild(d);
+    while (pre.childNodes.length > 600) pre.removeChild(pre.firstChild);
+    pre.scrollTop = pre.scrollHeight;
+  }
+  function setConnStatus(txt, on) {
+    $("conn-status").textContent = txt;
+    $("conn-dot").className = "dot" + (on ? " on" : "");
+  }
+
+  /* ------------------------- Transport BLE UART ------------------------- */
+  function Transport() {
+    this.queue = []; this.waiters = []; this.pending = "";
+  }
+  Transport.prototype.onData = function (u8) {
+    for (var i = 0; i < u8.length; i++) this.pending += String.fromCharCode(u8[i]);
+    this._pump();
+  };
+  Transport.prototype._pump = function () {
+    var idx;
+    while ((idx = this.pending.indexOf("\r")) >= 0) {
+      var line = this.pending.slice(0, idx);
+      this.pending = this.pending.slice(idx + 1);
+      if (line.length) this._dispatch({ t: line });
+      if (this.pending[0] === "\n") this.pending = this.pending.slice(1);
+      if (this.pending[0] === ">") { this.pending = this.pending.slice(1); this._dispatch({ p: true }); }
+    }
+  };
+  Transport.prototype._dispatch = function (item) {
+    if (this.waiters.length) { var w = this.waiters.shift(); w(item); }
+    else this.queue.push(item);
+  };
+  Transport.prototype.waitItem = function (timeoutMs) {
+    var self = this;
+    if (this.queue.length) return Promise.resolve(this.queue.shift());
+    return new Promise(function (res) {
+      var done = false, w;
+      var to = setTimeout(function () {
+        if (done) return; done = true;
+        var i = self.waiters.indexOf(w); if (i >= 0) self.waiters.splice(i, 1);
+        res(null);
+      }, timeoutMs);
+      w = function (item) { if (done) return; done = true; clearTimeout(to); res(item); };
+      self.waiters.push(w);
+    });
+  };
+  Transport.prototype.readLine = function (timeoutMs) {
+    var self = this;
+    return this.waitItem(timeoutMs).then(function (it) {
+      if (it === null) return null;
+      if (it.p) return self.readLine(timeoutMs);
+      return it.t;
+    });
+  };
+  Transport.prototype.readPrompt = function (timeoutMs) {
+    var self = this, lines = [], fin = now() + timeoutMs;
+    function step() {
+      var rest = fin - now();
+      if (rest <= 0) return Promise.resolve(lines);
+      return self.waitItem(rest).then(function (it) {
+        if (it === null) return lines;
+        if (it.p) return lines;
+        if (it.t && it.t.trim()) lines.push(it.t.trim());
+        return step();
+      });
+    }
+    return step();
+  };
+  Transport.prototype.clear = function () { this.queue.length = 0; };
+
+  async function writeBytes(bytes) {
+    if (!conn.rx) throw new Error("non connecté");
+    // ⚠️ Bluefy n'implémente PAS writeValueWithoutResponse (documenté côté cool-eva).
+    // On écrit donc TOUJOURS avec réponse, et on sélectionne une caractéristique `write`.
+    await conn.rx.writeValue(bytes);
+  }
+  async function sendAT(cmd, timeoutMs) {
+    transport.clear();
+    await writeBytes(asciiBytes(cmd + "\r"));
+    var lines = await transport.readPrompt(timeoutMs || 1600);
+    return lines;
+  }
+  async function sendRaw(hexStr) {
+    transport.clear();
+    await writeBytes(asciiBytes(hexStr + "\r"));
+  }
+  function parseCanLine(line) {
+    if (line == null) return null;
+    var s = String(line).trim();
+    if (!s) return null;
+    var t = s.split(/\s+/);
+    if (t.length < 2) return null;
+    var id = parseInt(t[0], 16);
+    if (!Number.isFinite(id)) return null;
+    var len = parseInt(t[1], 10);
+    if (!Number.isFinite(len) || len < 0 || len > 8) return null;
+    var data = [];
+    for (var i = 0; i < len; i++) {
+      var b = parseInt(t[2 + i], 16);
+      if (!Number.isFinite(b)) return null;
+      data.push(b);
+    }
+    return { id: id, len: len, data: data };
+  }
+
+  /* ------------------------- KWP client ------------------------- */
+  function KwpClient(tr) {
+    this.tr = tr;
+    this.dernier = { A8: null, A9: null };
+    this.reass = { A8: new CORE.isotp.Reassembleur(), A9: new CORE.isotp.Reassembleur() };
+    this.enVol = false;
+    this.dernier27 = { A8: -1e9, A9: -1e9 };
+  }
+  KwpClient.prototype.sessionProbablementOuverte = function (micro) {
+    var t = this.dernier[micro];
+    return t != null && (now() - t) < SESSION_INACTIVE_MS;
+  };
+  KwpClient.prototype.ouvrirSession = async function (micro) {
+    var e = await this.echanger(micro, { kind: "session" });
+    if (e.issue === "reponse" && CORE.kwp.sessionOuverte(e.charge)) return true;
+    this.dernier[micro] = null;
+    return false;
+  };
+  KwpClient.prototype.assurerSession = async function (micro) {
+    if (this.sessionProbablementOuverte(micro)) return true;
+    return await this.ouvrirSession(micro);
+  };
+  KwpClient.prototype.echanger = function (micro, req) {
+    var trame = CORE.kwp.construireLecture(micro, req);
+    return this._echangerTrame(micro, trame, trame[2]);
+  };
+  KwpClient.prototype.echangerTrame = function (micro, trame) {
+    return this._echangerTrame(micro, trame, trame.length > 2 ? trame[2] : null);
+  };
+  KwpClient.prototype._echangerTrame = async function (micro, trame, service) {
+    if (this.enVol) return { issue: "non_emis", raison: "un échange était déjà en vol" };
+    this.enVol = true;
+    try {
+      this.tr.clear();
+      var hex = toHex(trame);
+      log("TX " + hex, "tx");
+      await sendRaw(hex);
+      var reass = this.reass[micro];
+      var fin = now() + DELAI_REPONSE_MS, vues = 0, attentes = 0;
+      while (true) {
+        var reste = fin - now();
+        if (reste <= 0) {
+          return { issue: "silence", raison: "délai de réponse écoulé" + (attentes ? " après " + attentes + " demande(s) de temps (0x78)" : ""), tramesVues: vues, attentes: attentes };
+        }
+        var line = await this.tr.readLine(reste);
+        if (line == null) continue;
+        var fr = parseCanLine(line);
+        if (!fr) continue;
+        if (fr.id !== CORE.isotp.ID_REPONSE) continue;
+        vues++;
+        log("RX " + fr.id.toString(16).toUpperCase().padStart(3, "0") + " " + toHex(fr.data), "rx");
+        var res = reass.alimenter(fr.data);
+        if (res.genre === "charge") {
+          if (estReponseEnAttente(res.charge, service) && attentes < MAX_ATTENTES) {
+            attentes++;
+            fin = now() + DELAI_APRES_ATTENTE_MS;
+            continue;
+          }
+          this.dernier[micro] = now();
+          return { issue: "reponse", charge: res.charge, tramesVues: vues, attentes: attentes };
+        }
+        if (res.genre === "multi") {
+          await sendRaw(toHex(CORE.isotp.trameControleFlux(micro)));
+          continue;
+        }
+        if (res.genre === "abandonnee") return { issue: "multi", raison: res.raison, tramesVues: vues };
+      }
+    } finally {
+      this.enVol = false;
+      if (CADENCE_MS) await delay(CADENCE_MS);
+    }
+  };
+  KwpClient.prototype.lire = async function (micro, index, banque) {
+    if (banque === undefined) banque = CORE.kwp.BANQUE_CALIBRATION;
+    if (!(await this.assurerSession(micro))) return { statut: "sans_session", rep: null, hexa: "" };
+    var ident = CORE.kwp.identifiant(banque, index);
+    var e = await this.echanger(micro, { kind: "lire", banque: banque, index: index });
+    if (e.issue === "silence") {
+      if (!(await this.ouvrirSession(micro))) return { statut: "sans_session", rep: null, hexa: "" };
+      e = await this.echanger(micro, { kind: "lire", banque: banque, index: index });
+      if (e.issue === "silence") return { statut: "sans_reponse", rep: null, hexa: "" };
+    }
+    if (e.issue === "non_emis") return { statut: "non_emis", rep: null, hexa: "" };
+    if (e.issue === "multi") return { statut: "multi", rep: null, hexa: e.raison };
+    var r = CORE.kwp.decoderLecture(e.charge, ident);
+    var hexa = toHex(e.charge);
+    if (r.type === "enregistrement") return { statut: "lu", rep: r, hexa: hexa };
+    if (r.type === "refus") return { statut: "refuse", rep: r, hexa: hexa };
+    return { statut: "incomprise", rep: r, hexa: hexa };
+  };
+  KwpClient.prototype.purger = async function (dureeMs) {
+    var fin = now() + (dureeMs || 250), n = 0;
+    while (now() < fin) {
+      var line = await this.tr.readLine(fin - now());
+      if (line == null) continue;
+      var fr = parseCanLine(line);
+      if (!fr) continue;
+      if (fr.id !== CORE.isotp.ID_REPONSE) continue;
+      n++;
+      log("-- purge : trame tardive jetée", "warn");
+    }
+    for (var m in this.reass) this.reass[m]._reset();
+    return n;
+  };
+  KwpClient.prototype.attendreReposSecurite = async function (micro) {
+    var reste = REPOS_SECURITE_MS - (now() - this.dernier27[micro]);
+    if (reste > 0) { log("repos SecurityAccess " + (reste / 1000).toFixed(1) + " s sur " + micro, "warn"); await delay(reste); }
+    return Math.max(0, reste);
+  };
+  KwpClient.prototype.noterDemandeGraine = function (micro) { this.dernier27[micro] = now(); };
+
+  function estReponseEnAttente(charge, service) {
+    return charge.length >= 3 && charge[0] === 0x7F && charge[2] === CORE.kwp.NRC_REPONSE_EN_ATTENTE && (service == null || charge[1] === service);
+  }
+
+  /* ------------------------- décodage trames diffusion ------------------------- */
+  function u16le(d, o) { return d[o] | (d[o + 1] << 8); }
+  function i16le(d, o) { var v = u16le(d, o); return (v & 0x8000) ? v - 0x10000 : v; }
+  function u16be(d, o) { return (d[o] << 8) | d[o + 1]; }
+  function i16be(d, o) { var v = u16be(d, o); return (v & 0x8000) ? v - 0x10000 : v; }
+  function u32le(d, o) { return ((d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0); }
+  function i8(v) { return (v & 0x80) ? v - 256 : v; }
+  function bitb(o, n) { return (o >> n) & 1; }
+  function champBits(d, dep, len) {
+    var v = 0n;
+    for (var i = d.length - 1; i >= 0; i--) v = (v << 8n) | BigInt(d[i]);
+    return Number((v >> BigInt(dep)) & ((1n << BigInt(len)) - 1n));
+  }
+
+  var FRAMES = {
+    0x102: { n: "État véhicule", dlc: 3, f: [
+      ["energized", "Transmission sous tension", "", function (d) { return bitb(d[1], 1); }],
+      ["demande_go", "Demande de marche", "", function (d) { return bitb(d[1], 2); }],
+      ["go", "En marche", "", function (d) { return bitb(d[1], 3); }],
+      ["cle_on", "Contact", "", function (d) { return bitb(d[1], 4); }],
+      ["bequille_relevee", "Béquille relevée", "", function (d) { return bitb(d[1], 5); }],
+      ["gaz_actif", "Accélérateur actif", "", function (d) { return bitb(d[1], 7); }],
+      ["en_mouvement", "En mouvement", "", function (d) { return bitb(d[2], 7); }],
+      ["plein_phare", "Plein phare", "", function (d) { return bitb(d[0], 6); }],
+      ["frein_avant", "Frein avant", "", function (d) { return bitb(d[2], 5); }],
+      ["frein_arriere", "Frein arrière", "", function (d) { return bitb(d[2], 6); }],
+      ["clignotant_g", "Clignotant gauche", "", function (d) { return bitb(d[2], 2); }],
+      ["clignotant_d", "Clignotant droit", "", function (d) { return bitb(d[2], 3); }]
+    ]},
+    0x104: { n: "Odomètre/vitesse/régime", dlc: 8, f: [
+      ["odometre", "Odomètre", "km", function (d) { return u32le(d, 0) / 10; }],
+      ["vitesse", "Vitesse", "km/h", function (d) { return champBits(d, 32, 13) / 10; }],
+      ["regime_moteur", "Régime moteur", "tr/min", function (d) { return champBits(d, 45, 15); }]
+    ]},
+    0x200: { n: "BMS principal", dlc: 8, f: [
+      ["soc", "SOC", "%", function (d) { return d[1]; }],
+      ["soh", "SOH", "%", function (d) { return d[2]; }],
+      ["temp_batt_basse", "Temp. batterie basse", "°C", function (d) { return i8(d[0]); }],
+      ["temp_batt_haute", "Temp. batterie haute", "°C", function (d) { return i8(d[3]); }],
+      ["tension_pack", "Tension pack", "V", function (d) { return u16be(d, 4) / 10; }],
+      ["courant_pack", "Courant pack", "A", function (d) { return i16be(d, 6) / 10; }]
+    ]},
+    0x202: { n: "Limites BMS", dlc: 8, f: [
+      ["decharge_autorisee", "Décharge autorisée", "A", function (d) { return u16be(d, 4) / 10; }],
+      ["regen_autorisee", "Régén. autorisée", "A", function (d) { return u16be(d, 6) / 10; }]
+    ]},
+    0x412: { n: "Sélecteurs guidon", dlc: 5, f: [
+      ["mode_conduite", "Mode de conduite", "", function (d) { return d[4] & 0x0F; }],
+      ["niveau_regen", "Niveau de régénération", "", function (d) { return (d[4] >> 4) & 0x0F; }]
+    ]},
+    0x625: { n: "Config charge DC", dlc: 8, f: [
+      ["max_dc_configure", "Courant DC max configuré", "A", function (d) { return d[2]; }]
+    ]},
+    0x501: { n: "Alimentation 12 V", dlc: 6, f: [
+      ["rail_12v", "Rail 12 V", "mV", function (d) { return u16le(d, 0); }],
+      ["charge_12v", "Charge 12 V", "mA", function (d) { return u16le(d, 4); }]
+    ]},
+    0x02C: { n: "Couple transmission", dlc: 4, f: [
+      ["couple_commande", "Couple commandé", "Nm", function (d) { return i16le(d, 0) / 10; }],
+      ["couple_retour", "Couple retour", "Nm", function (d) { return i16le(d, 2) / 10; }]
+    ]},
+    0x025: { n: "Consommation", dlc: 2, f: [
+      ["conso_instant", "Consommation instantanée", "Wh", function (d) { return u16le(d, 0) / 10; }]
+    ]},
+    0x10A: { n: "Énergie résiduelle", dlc: 8, f: [
+      ["energie_residuelle", "Énergie résiduelle", "Wh", function (d) { return (u16le(d, 3) & 0x7FFF) * 2; }]
+    ]},
+    0x109: { n: "Accélérateur/limites", dlc: 8, f: [
+      ["accelerateur", "Accélérateur", "%", function (d) { return u16le(d, 0) / 10; }],
+      ["courant_max_sortie", "Courant max sortie", "A", function (d) { return u16le(d, 2) / 10; }],
+      ["courant_max_regen", "Courant max régén.", "A", function (d) { return u16le(d, 4) / 10; }]
+    ]},
+    0x305: { n: "Chargeur — mesures DC", dlc: 8, f: [
+      ["courant_dc", "Courant DC", "A", function (d) { return u16le(d, 3) / 10; }],
+      ["tension_dc", "Tension DC", "V", function (d) { return u16le(d, 5) / 10; }]
+    ]},
+    0x306: { n: "Chargeur — secteur", dlc: 3, f: [
+      ["tension_secteur", "Tension secteur", "V", function (d) { return d[2]; }]
+    ]}
+  };
+  function decodeFrame(id, data) {
+    var spec = FRAMES[id];
+    if (!spec) return null;
+    if (data.length < spec.dlc) return null;
+    var out = {};
+    for (var i = 0; i < spec.f.length; i++) {
+      var f = spec.f[i];
+      try { out[f[0]] = f[3](data); } catch (e) { out[f[0]] = null; }
+    }
+    return out;
+  }
+  function ingestFrame(id, data) {
+    var dec = decodeFrame(id, data);
+    if (!dec) return;
+    var t = now();
+    for (var k in dec) if (dec[k] != null) teleState.valeurs[k] = { v: dec[k], t: t };
+    noterPic("couple_commande", dec.couple_commande);
+    noterPic("couple_retour", dec.couple_retour);
+    noterPic("courant_pack", dec.courant_pack);
+    noterPic("accelerateur", dec.accelerateur);
+  }
+
+  /* ------------------------- porte logique (préconditions) ------------------------- */
+  var AGE_DIFF_MS = 1000, AGE_CHARGEUR_MS = 2000;
+  var PREUVES_CHARGE = [["tension_dc", "le chargeur annonce une tension DC"], ["courant_dc", "le chargeur annonce un courant DC"], ["tension_secteur", "le chargeur annonce une tension secteur"], ["courant_secteur", "le chargeur annonce un courant secteur"]];
+  var VIVACITE = ["en_mouvement", "go", "demande_go", "gaz_actif"];
+
+  function evaluerGate() {
+    var preuveCharge = null;
+    for (var i = 0; i < PREUVES_CHARGE.length; i++) {
+      var pc = PREUVES_CHARGE[i];
+      var r = teleState.valeurs[pc[0]];
+      if (r && r.t != null && (now() - r.t) <= AGE_CHARGEUR_MS) { preuveCharge = pc[1]; break; }
+    }
+    if (preuveCharge) {
+      for (var j = 0; j < VIVACITE.length; j++) {
+        var rr = teleState.valeurs[VIVACITE[j]];
+        if (!rr || rr.v == null || rr.t == null || (now() - rr.t) > AGE_DIFF_MS || rr.v !== 0) { preuveCharge = null; break; }
+      }
+    }
+    var enCharge = preuveCharge != null;
+    var regles = [
+      { cle: "vitesse", exigence: "la vitesse est nulle", exc: "absence" },
+      { cle: "regime_moteur", exigence: "le moteur ne tourne pas", exc: "absence" },
+      { cle: "en_mouvement", exigence: "la moto ne bouge pas", exc: null },
+      { cle: "energized", exigence: "la transmission n'est pas sous tension", exc: "valeur" },
+      { cle: "go", exigence: "la moto n'est pas en marche", exc: null },
+      { cle: "demande_go", exigence: "personne ne demande la marche", exc: null },
+      { cle: "gaz_actif", exigence: "l'accélérateur est fermé", exc: null }
+    ];
+    var controles = [], blocages = [];
+    for (var k = 0; k < regles.length; k++) {
+      var rg = regles[k], rv = teleState.valeurs[rg.cle];
+      var absent = !rv || rv.v == null || rv.t == null;
+      var etat, detail;
+      if (absent) {
+        if (enCharge && rg.exc === "valeur") { etat = "excusé"; detail = "absente pendant la charge"; }
+        else if (enCharge && rg.exc === "absence") { etat = "excusé"; detail = "absente pendant la charge, ce qui est le comportement connu"; }
+        else { etat = "absent"; detail = "jamais vu sur le bus"; }
+      } else if ((now() - rv.t) > AGE_DIFF_MS) {
+        if (enCharge && rg.exc === "valeur") { etat = "excusé"; detail = "périmée pendant la charge"; }
+        else if (enCharge && rg.exc === "absence") { etat = "excusé"; detail = "périmée pendant la charge"; }
+        else { etat = "périmé"; detail = "vu il y a " + Math.round(now() - rv.t) + " ms"; }
+      } else if (rv.v === 0) { etat = "ok"; detail = "à zéro"; }
+      else if (enCharge && rg.exc === "valeur") { etat = "excusé"; detail = "vaut " + rv.v + ", excusé : un chargeur est branché"; }
+      else { etat = "bloque"; detail = "vaut " + rv.v + ", attendu 0"; }
+      controles.push({ cle: rg.cle, etat: etat, exigence: rg.exigence, detail: detail });
+      if (etat === "bloque") blocages.push(rg.exigence + " : " + detail);
+      else if (etat === "absent" || etat === "périmé") blocages.push(rg.exigence + " : " + detail);
+    }
+    return { sur: blocages.length === 0, blocages: blocages, controles: controles, preuveCharge: preuveCharge, enCharge: enCharge };
+  }
+
+  /* ------------------------- connexion BLE ------------------------- */
+  async function connecter() {
+    if (!("bluetooth" in navigator)) { setConnStatus("Web Bluetooth indisponible — utiliser Bluefy", false); log("Web Bluetooth indisponible dans ce navigateur", "err"); return; }
+    log("Recherche de l'OBDLink CX…");
+    try {
+      var device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: SERVICE_CANDIDATES.concat(TX_CANDIDATES, RX_CANDIDATES)
+      });
+      conn.device = device;
+      device.addEventListener("gattserverdisconnected", onDisconnect);
+      log("Connexion GATT…");
+      var server = await device.gatt.connect();
+      conn.server = server;
+      var services = await server.getPrimaryServices();
+      var best = null;
+      for (var i = 0; i < services.length; i++) {
+        var svc = services[i];
+        var chars = await svc.getCharacteristics();
+        var txc = null, rxc = null;
+        for (var j = 0; j < chars.length; j++) if (chars[j].properties.notify && !txc) txc = chars[j];
+        for (var k = 0; k < chars.length; k++) {
+          if (chars[k] === txc) continue;
+          if (chars[k].properties.write) { rxc = chars[k]; break; }
+        }
+        if (!rxc) {
+          for (var m = 0; m < chars.length; m++) {
+            if (chars[m] === txc) continue;
+            if (chars[m].properties.writeWithoutResponse) { rxc = chars[m]; break; }
+          }
+        }
+        if (txc && rxc) {
+          var isKnown = SERVICE_CANDIDATES.indexOf(svc.uuid.toLowerCase()) >= 0;
+          if (!best || isKnown) best = { svc: svc, tx: txc, rx: rxc };
+          if (isKnown) break;
+        }
+      }
+      if (!best) throw new Error("service UART non trouvé (aucune paire notify/écriture)");
+      conn.tx = best.tx; conn.rx = best.rx;
+      log("Service UART : " + best.svc.uuid);
+      conn.tx.addEventListener("characteristicvaluechanged", function (ev) {
+        transport.onData(new Uint8Array(ev.target.value.buffer));
+      });
+      await conn.tx.startNotifications();
+      log("Notifications actives. Initialisation CAN…");
+      await initAdapter();
+      setConnStatus("Connecté — " + (device.name || "OBDLink CX") + " — CAN 11 bits 500 kbps", true);
+      $("btn-connect").disabled = true;
+      $("btn-disconnect").disabled = false;
+      log("Prêt. Lancer un échantillon de télémétrie puis un balayage.", "info");
+    } catch (e) {
+      log("Échec de connexion : " + e.message, "err");
+      setConnStatus("Échec de connexion : " + e.message, false);
+    }
+  }
+  async function initAdapter() {
+    await sendAT("AT Z", 3500).catch(function () {});
+    await delay(200);
+    await sendAT("AT E0", 1500);
+    await sendAT("AT L0", 1500);
+    await sendAT("AT S1", 1500);
+    await sendAT("AT H1", 1500);
+    await sendAT("AT AL", 1500);
+    await sendAT("AT ST 64", 1500);
+    await sendAT("STP 21", 2000);
+    await sendAT("AT SH 7C0", 1500);
+    log("Init : STP 21 (CAN brut 11 bits 500 kbps), header 0x7C0, timeout réponse ~400 ms");
+  }
+  function onDisconnect() {
+    conn = { device: null, server: null, tx: null, rx: null };
+    setConnStatus("Déconnecté", false);
+    $("btn-connect").disabled = false;
+    $("btn-disconnect").disabled = true;
+    log("Déconnexion du dongle", "warn");
+  }
+  async function deconnecter() {
+    try { if (conn.device && conn.device.gatt.connected) conn.device.gatt.disconnect(); } catch (e) {}
+    onDisconnect();
+  }
+
+  /* ------------------------- télémétrie ------------------------- */
+  var TELECARDS = [
+    ["soc", "SOC", "%", 0], ["soh", "SOH", "%", 0],
+    ["tension_pack", "Tension pack", "V", 1], ["courant_pack", "Courant pack", "A", 1],
+    ["temp_batt_basse", "Temp. batterie", "°C", 0], ["tension_secteur", "Secteur", "V", 0],
+    ["vitesse", "Vitesse", "km/h", 1], ["regime_moteur", "Régime", "tr/min", 0],
+    ["odometre", "Odomètre", "km", 1], ["couple_commande", "Couple cmd", "Nm", 1],
+    ["couple_retour", "Couple retour", "Nm", 1],
+    ["mode_conduite", "Mode", "", 0], ["niveau_regen", "Régén", "", 0],
+    ["rail_12v", "Rail 12 V", "V", 2], ["max_dc_configure", "DC max config", "A", 0],
+    ["conso_instant", "Conso", "Wh", 0], ["energie_residuelle", "Énergie rest.", "Wh", 0],
+    ["accelerateur", "Gaz", "%", 1], ["courant_max_sortie", "Courant max", "A", 0],
+    ["decharge_autorisee", "Décharge auto", "A", 0], ["courant_max_regen", "Regen max", "A", 0]
+  ];
+  function buildTelemetry() {
+    var host = $("tele-grid"); host.innerHTML = "";
+    for (var i = 0; i < TELECARDS.length; i++) {
+      var tc = TELECARDS[i];
+      var d = document.createElement("div"); d.className = "tile";
+      d.innerHTML = '<div class="k">' + tc[1] + '</div><div class="v" id="tele-' + tc[0] + '">—</div><div class="u">' + tc[2] + '</div>';
+      host.appendChild(d);
+    }
+  }
+  function fmtVal(v, decimals) {
+    if (v == null) return "—";
+    if (decimals > 0 && typeof v === "number") return v.toFixed(decimals);
+    return String(v);
+  }
+  function renderTelemetry() {
+    for (var i = 0; i < TELECARDS.length; i++) {
+      var tc = TELECARDS[i];
+      var el = $("tele-" + tc[0]); if (!el) continue;
+      var r = teleState.valeurs[tc[0]];
+      var v = r ? r.v : null;
+      if (tc[0] === "rail_12v" && v != null) v = v / 1000;
+      el.textContent = fmtVal(v, tc[3]);
+    }
+    var g = evaluerGate();
+    var box = $("gate-box");
+    if (g.sur) box.innerHTML = '<div class="ok">✔ Préconditions réunies' + (g.preuveCharge ? ' (charge détectée : ' + g.preuveCharge + ')' : '') + '.</div>';
+    else box.innerHTML = '<div class="err">✘ BLOQUÉ — ' + g.blocages.join(" ; ") + '</div>';
+    var html = "";
+    for (var j = 0; j < g.controles.length; j++) {
+      var c = g.controles[j];
+      var cls = c.etat === "ok" ? "ok" : (c.etat === "excusé" ? "warn" : (c.etat === "bloque" ? "err" : "dim"));
+      html += '<div class="gate-line"><span class="st ' + cls + '">' + c.etat + '</span> — ' + c.exigence + ' : <span class="dim">' + c.detail + '</span></div>';
+    }
+    box.innerHTML += html;
+    renderBridage();
+  }
+  function renderBridage() {
+    var box = $("bridage-box");
+    if (!box) return;
+    if (!lastSweep) { box.innerHTML = '<div class="dim">Faire un balayage pour comparer les plafonds écrits au couple commandé et au courant BMS.</div>'; return; }
+    var mode = teleState.valeurs.mode_conduite;
+    var m = (mode && mode.v != null) ? mode.v : null;
+    var nomCarte = (m != null && m >= 0 && m <= 3) ? ("MAP" + m + "_TORQUE") : null;
+    var carte = nomCarte ? lastSweep.valeursLues[nomCarte] : null;
+    var global = lastSweep.valeursLues.TORQUE_LIMIT;
+    var picCmd = (pics.couple_commande && pics.couple_commande.max != null) ? pics.couple_commande.max : null;
+    var picRetour = (pics.couple_retour && pics.couple_retour.max != null) ? pics.couple_retour.max : null;
+    var picDech = (pics.courant_pack && pics.courant_pack.min != null && pics.courant_pack.min < 0) ? -pics.courant_pack.min : null;
+    var dech = (teleState.valeurs.decharge_autorisee && teleState.valeurs.decharge_autorisee.v != null) ? teleState.valeurs.decharge_autorisee.v : null;
+
+    var html = "";
+    html += '<div>Mode de conduite : ' + (m == null ? "?" : m) + (nomCarte ? " → " + nomCarte : "") + '</div>';
+    if (carte != null) html += '<div>Plafond carte écrit : ' + (carte / 10).toFixed(1) + ' Nm</div>';
+    if (global != null) html += '<div>TORQUE_LIMIT écrit : ' + (global / 10).toFixed(1) + ' Nm</div>';
+    if (picCmd != null) html += '<div>Pic couple commandé (0x02C) : ' + picCmd.toFixed(1) + ' Nm</div>';
+    if (picRetour != null) html += '<div>Pic couple retour (0x02C) : ' + picRetour.toFixed(1) + ' Nm</div>';
+    if (picDech != null) html += '<div>Pic décharge pack (0x200) : ' + picDech.toFixed(0) + ' A' + (dech != null ? ' (BMS autorise ' + dech.toFixed(0) + ' A)' : '') + '</div>';
+
+    if (picCmd != null && carte != null) {
+      var marge = carte / 10 - picCmd;
+      if (marge <= 0.5) html += '<div class="warn">→ Le plafond de la carte MORD : commande à ' + picCmd.toFixed(1) + ' Nm pour un plafond de ' + (carte / 10).toFixed(1) + ' Nm. C\'est bien ELLE qui borne.</div>';
+      else html += '<div class="dim">→ Marge ' + marge.toFixed(1) + ' Nm sous le plafond de la carte : poignée partielle, pas de charge, thermique ou SOC.</div>';
+    }
+    if (picDech != null && dech != null && dech > 0 && picDech >= dech * 0.95) {
+      html += '<div class="err">→ Courant pack au plafond BMS : ' + picDech.toFixed(0) + ' A atteints pour ' + dech.toFixed(0) + ' A autorisés. C\'est le BMS qui bride, pas le réglage.</div>';
+    }
+    html += '<div class="dim">⚠️ Sur béquille, la roue tourne à vide : le couple commandé reste faible, on ne peut PAS conclure. Le test de bridage se fait en charge (route ou banc).</div>';
+    box.innerHTML = html;
+  }
+  function noterEchantillon() {
+    if (!rec.on) return;
+    var t = now();
+    if (t - rec.dernier < 100) return;
+    rec.dernier = t;
+    function g(cle) { var r = teleState.valeurs[cle]; return r ? r.v : null; }
+    rec.samples.push({
+      t: (t - rec.t0) / 1000,
+      vitesse: g("vitesse"), regime: g("regime_moteur"), odometre: g("odometre"),
+      couple_commande: g("couple_commande"), couple_retour: g("couple_retour"),
+      courant_pack: g("courant_pack"), tension_pack: g("tension_pack"),
+      soc: g("soc"), accelerateur: g("accelerateur"), mode: g("mode_conduite")
+    });
+    renderRecStats();
+  }
+  function calculerStats() {
+    var s = rec.samples;
+    if (!s.length) return null;
+    var vmax = 0, rmax = 0, cmax = null, crmin = null, imin = null, umin = null, pmax = 0, soc0 = null, soc1 = null;
+    for (var i = 0; i < s.length; i++) {
+      var e = s[i];
+      if (e.vitesse != null && e.vitesse > vmax) vmax = e.vitesse;
+      if (e.regime != null && e.regime > rmax) rmax = e.regime;
+      if (e.couple_commande != null && (cmax == null || e.couple_commande > cmax)) cmax = e.couple_commande;
+      if (e.couple_retour != null && (crmin == null || e.couple_retour < crmin)) crmin = e.couple_retour;
+      if (e.courant_pack != null && (imin == null || e.courant_pack < imin)) imin = e.courant_pack;
+      if (e.tension_pack != null && (umin == null || e.tension_pack < umin)) umin = e.tension_pack;
+      if (e.courant_pack != null && e.tension_pack != null && e.courant_pack < 0) {
+        var p = -e.courant_pack * e.tension_pack / 1000;
+        if (p > pmax) pmax = p;
+      }
+      if (e.soc != null) { if (soc0 == null) soc0 = e.soc; soc1 = e.soc; }
+    }
+    var distance = null, o1 = null;
+    for (var j = s.length - 1; j >= 0; j--) { if (s[j].odometre != null) { o1 = s[j].odometre; break; } }
+    if (rec.odom0 != null && o1 != null) distance = o1 - rec.odom0;
+    var t0100 = null, t0 = null;
+    for (var k = 0; k < s.length; k++) {
+      var v = s[k].vitesse; if (v == null) continue;
+      if (t0 == null && v <= 1) t0 = s[k].t;
+      if (t0 != null && v >= 100) { t0100 = s[k].t - t0; break; }
+    }
+    return { duree: s[s.length - 1].t, vmax: vmax, rmax: rmax, cmax: cmax, crmin: crmin,
+             decharge: imin != null ? -imin : null, umin: umin, pmax: pmax,
+             soc0: soc0, soc1: soc1, distance: distance, t0100: t0100 };
+  }
+  function renderRecStats() {
+    var box = $("rec-stats");
+    if (!box) return;
+    var n = rec.samples.length;
+    if (!rec.on && n === 0) { box.innerHTML = '<div class="dim">Aucun enregistrement. Rouler puis démarrer/arrêter l\'enregistrement.</div>'; return; }
+    var s = calculerStats();
+    var html = '<div>Échantillons : ' + n + (rec.on ? ' (en cours…)' : '') + '</div>';
+    if (s) {
+      html += '<div>Durée : ' + s.duree.toFixed(1) + ' s</div>';
+      if (s.distance != null) html += '<div>Distance : ' + s.distance.toFixed(2) + ' km</div>';
+      html += '<div>Vmax : ' + s.vmax.toFixed(1) + ' km/h</div>';
+      html += '<div>Régime max : ' + Math.round(s.rmax) + ' tr/min</div>';
+      if (s.cmax != null) html += '<div>Couple commandé max : ' + s.cmax.toFixed(1) + ' Nm</div>';
+      if (s.crmin != null) html += '<div>Couple retour min (régén) : ' + s.crmin.toFixed(1) + ' Nm</div>';
+      if (s.decharge != null) html += '<div>Décharge max : ' + s.decharge.toFixed(0) + ' A</div>';
+      if (s.umin != null) html += '<div>Tension pack min : ' + s.umin.toFixed(1) + ' V</div>';
+      if (s.pmax > 0) html += '<div>Puissance électrique max : ' + s.pmax.toFixed(1) + ' kW (−U×I au pack)</div>';
+      if (s.soc0 != null && s.soc1 != null) html += '<div>SOC : ' + s.soc0 + ' % → ' + s.soc1 + ' %</div>';
+      if (s.t0100 != null) html += '<div>0→100 km/h : ' + s.t0100.toFixed(1) + ' s</div>';
+    }
+    box.innerHTML = html;
+  }
+  async function lancerMoniteur() {
+    if (monitor.actif) return;
+    monitor.actif = true; monitor.arret = false;
+    try {
+      await writeBytes(asciiBytes("AT MA\r"));
+      while (!monitor.arret) {
+        var line = await transport.readLine(250);
+        if (line == null) continue;
+        var fr = parseCanLine(line);
+        if (!fr) continue;
+        if (fr.id === CORE.isotp.ID_REPONSE) continue;
+        ingestFrame(fr.id, fr.data);
+        if (rec.on) noterEchantillon();
+      }
+    } finally {
+      try { await writeBytes(asciiBytes("\r")); } catch (e) {}
+      await delay(120);
+      transport.clear();
+      monitor.actif = false;
+      renderTelemetry();
+    }
+  }
+  async function demarrerEnregistrement() {
+    if (!conn.device) { log("Non connecté", "err"); return; }
+    if (rec.on) return;
+    rec.on = true; rec.t0 = now(); rec.samples = []; rec.dernier = 0;
+    var o = teleState.valeurs.odometre; rec.odom0 = o ? o.v : null;
+    $("btn-rec-start").disabled = true;
+    $("btn-rec-stop").disabled = false;
+    log("Enregistrement démarré.");
+    lancerMoniteur().catch(function (e) { log("Moniteur : " + e.message, "err"); });
+  }
+  async function arreterEnregistrement() {
+    if (!rec.on) return;
+    rec.on = false;
+    monitor.arret = true;
+    await delay(250);
+    $("btn-rec-start").disabled = false;
+    $("btn-rec-stop").disabled = true;
+    renderRecStats();
+    log("Enregistrement arrêté : " + rec.samples.length + " échantillons.");
+  }
+  function exporterEnregistrement() {
+    if (!rec.samples.length) { log("Rien à exporter.", "err"); return; }
+    var s = calculerStats();
+    telecharger("route-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json",
+      JSON.stringify({ generated: new Date().toISOString(), stats: s, odom0: rec.odom0, samples: rec.samples }, null, 2));
+  }
+  async function echantillonner() {
+    if (!conn.device) { log("Non connecté", "err"); return; }
+    if (monitor.actif) { log("Enregistrement en cours : la lecture est déjà active."); return; }
+    log("Échantillon télémétrie (1,5 s)…");
+    transport.clear();
+    await writeBytes(asciiBytes("AT MA\r"));
+    var fin = now() + 1500;
+    while (now() < fin) {
+      var reste = fin - now(); if (reste <= 0) break;
+      var line = await transport.readLine(reste);
+      if (line == null) continue;
+      var fr = parseCanLine(line); if (!fr) continue;
+      if (fr.id === CORE.isotp.ID_REPONSE) continue;
+      ingestFrame(fr.id, fr.data);
+    }
+    await writeBytes(asciiBytes("\r")); // sortie du mode monitor
+    await delay(120);
+    transport.clear();
+    renderTelemetry();
+    log("Télémétrie rafraîchie.");
+  }
+
+  /* ------------------------- balayage ------------------------- */
+  function ordreBase() {
+    var seq = [];
+    var byMicro = { A9: [], A8: [] };
+    CORE.params.BASE.forEach(function (p) { byMicro[p.m].push(p); });
+    var cmp = function (a, b) { return a.i - b.i; };
+    byMicro.A9.sort(cmp); byMicro.A8.sort(cmp);
+    return byMicro.A9.concat(byMicro.A8);
+  }
+  function buildLigne(p, statut, rep, hexa) {
+    var l = { index: p.i, identifiant: CORE.kwp.identifiantCalibration(p.i), micro: p.m, nom: p.n, section: p.sec, type: p.t, signe: p.s, statut: statut, hex: hexa || null, nonSigne: null, valeur: null, note: null, largeurIncoherente: false };
+    if (statut === "lu" && rep && rep.type === "enregistrement") {
+      var v = CORE.kwp.interpreter(rep.octets, CORE.params.LARGEURS[p.t], p.s);
+      l.hex = v.hex; l.nonSigne = v.nonSigne; l.valeur = v.valeur; l.largeurIncoherente = v.largeurIncoherente;
+      if (v.largeurIncoherente) l.note = "enregistrement de " + rep.octets.length + " octet(s), " + CORE.params.LARGEURS[p.t] + " attendu(s)";
+    } else if (statut === "refuse" && rep) l.note = "refus : " + rep.description;
+    else if (statut === "incomprise" && rep) l.note = rep.raison || "";
+    return l;
+  }
+  function tryTablePour(tt) {
+    try { return CORE.params.tablePour(tt); } catch (e) { log("ERREUR table " + tt + " : " + e.message, "err"); return null; }
+  }
+  function renommerLignes(lignes, typeUc, typeUs) {
+    var connus = [];
+    if (typeUc != null) connus.push(typeUc);
+    if (typeUs != null) connus.push(typeUs);
+    var agreed = null;
+    if (connus.length && connus.every(function (t) { return t === connus[0]; })) agreed = connus[0];
+    var tables = { A9: null, A8: null };
+    tables.A9 = typeUc != null ? tryTablePour(typeUc) : (agreed != null ? tryTablePour(agreed) : null);
+    tables.A8 = typeUs != null ? tryTablePour(typeUs) : (agreed != null ? tryTablePour(agreed) : null);
+    for (var i = 0; i < lignes.length; i++) {
+      var l = lignes[i];
+      var tbl = tables[l.micro];
+      if (tbl && tbl.has(l.index)) {
+        var e = tbl.get(l.index);
+        l.nom = e.n; l.type = e.t; l.signe = e.s;
+        if (l.statut === "lu" && l.hex) {
+          var octets = l.hex.split(" ").map(function (x) { return parseInt(x, 16); });
+          var v = CORE.kwp.interpreter(octets, CORE.params.LARGEURS[e.t], e.s);
+          l.valeur = v.valeur; l.nonSigne = v.nonSigne;
+        }
+      } else {
+        l.nom = null;
+        l.note = (l.note ? l.note + " ; " : "") + (tbl ? "index absent de la table" : "table inconnue");
+      }
+    }
+  }
+  function facteurVitesseDe(lignes) {
+    function val(idx) {
+      for (var i = 0; i < lignes.length; i++) {
+        var l = lignes[i];
+        if (l.index === idx && l.statut === "lu" && l.nonSigne != null) return l.nonSigne;
+      }
+      return null;
+    }
+    var roue = val(254), primaire = val(256), final = val(255);
+    if (roue == null || primaire == null || final == null) return null;
+    var avant = (final >> 8) & 0xFF, couronne = final & 0xFF;
+    if (!avant || !primaire) return null;
+    var rapport = (primaire / 10000) * (couronne / avant);
+    return 1000 * (roue / 1000) * (60 / 1000) / rapport; // km/h pour 1000 tr/min
+  }
+  async function balayer() {
+    if (!conn.device) { log("Non connecté", "err"); return; }
+    if (rec.on || monitor.actif) { log("Arrêter l'enregistrement avant de balayer.", "err"); return; }
+    if (kwpClient.enVol) { log("Un échange est déjà en cours", "warn"); return; }
+    sweepAbort = false;
+    $("btn-sweep").disabled = true; $("btn-sweep-stop").disabled = false;
+    var seq = ordreBase();
+    var lignes = [];
+    var n = 0;
+    try {
+      for (var i = 0; i < seq.length; i++) {
+        if (sweepAbort) break;
+        var p = seq[i];
+        var r = await kwpClient.lire(p.m, p.i);
+        lignes.push(buildLigne(p, r.statut, r.rep, r.hexa));
+        n++;
+        $("sweep-progress").textContent = "Lecture " + n + "/" + seq.length + " — " + p.m + " index " + p.i;
+      }
+    } finally {
+      $("btn-sweep").disabled = false; $("btn-sweep-stop").disabled = true;
+    }
+    var typeUc = null, typeUs = null, ucLisible = true, usLisible = true;
+    for (var j = 0; j < lignes.length; j++) {
+      var l = lignes[j];
+      if (l.micro === "A9" && l.index === CORE.params.INDEX_TABLE_UC) {
+        if (l.statut === "lu" && l.largeurIncoherente) ucLisible = false;
+        else if (l.statut === "lu") typeUc = l.valeur;
+      }
+      if (l.micro === "A8" && l.index === CORE.params.INDEX_TABLE_US) {
+        if (l.statut === "lu" && l.largeurIncoherente) usLisible = false;
+        else if (l.statut === "lu") typeUs = l.valeur;
+      }
+    }
+    renommerLignes(lignes, typeUc, typeUs);
+    var verdict = CORE.params.evaluerGarde(typeUc, typeUs, ucLisible, usLisible);
+    var valeursLues = {};
+    for (var k = 0; k < lignes.length; k++) {
+      var ll = lignes[k];
+      if (ll.statut === "lu" && ll.nom && ll.nonSigne != null) valeursLues[ll.nom] = ll.nonSigne;
+    }
+    var facteurVitesse = facteurVitesseDe(lignes);
+    lastSweep = { at: Date.now(), lignes: lignes, typeUc: typeUc, typeUs: typeUs, verdict: verdict, valeursLues: valeursLues, facteurVitesse: facteurVitesse };
+    renderGuard(verdict, typeUc, typeUs);
+    renderSweepTable(lignes);
+    renderWrites();
+    renderProfiles();
+    var par = { lu: 0, refuse: 0, sans_reponse: 0, sans_session: 0, incomprise: 0, multi: 0, non_emis: 0 };
+    for (var m = 0; m < lignes.length; m++) par[lignes[m].statut] = (par[lignes[m].statut] || 0) + 1;
+    $("sweep-progress").textContent = "Terminé — " + n + " interrogés.";
+    log("Balayage terminé. lu=" + par.lu + " refuse=" + par.refuse + " sans_reponse=" + par.sans_reponse + " sans_session=" + par.sans_session + " incomprise=" + par.incomprise, "info");
+    if (par.lu === 0) log("⚠️ AUCUNE réponse : vérifier le câblage CAN (broches 6/14) et que la moto est réveillée. Essayer « Sonder le canal ».", "warn");
+  }
+  function renderGuard(verdict, typeUc, typeUs) {
+    var el = $("table-guard");
+    var col = verdict.ecriturePermise ? "ok" : "err";
+    el.innerHTML = '<div class="' + col + '">Garde de table : ' + verdict.etat.toUpperCase() + (verdict.ecriturePermise ? " (écriture permise)" : " (écriture bloquée)") + '</div>' +
+      '<div class="dim">' + verdict.explication + '</div>' +
+      (verdict.remede ? '<div class="warn">' + verdict.remede + '</div>' : "") +
+      '<div class="dim mono">TABLE_TYPE_uC (A9) = ' + (typeUc == null ? "?" : typeUc) + ' — TABLE_TYPE_uS (A8) = ' + (typeUs == null ? "?" : typeUs) + '</div>' +
+      (lastSweep && lastSweep.facteurVitesse != null
+        ? '<div class="dim mono">Facteur vitesse : ' + lastSweep.facteurVitesse.toFixed(3) + ' km/h / 1000 tr/min' +
+          (lastSweep.valeursLues.MOTOR_MAX_SPD != null ? ' → plafond moteur ' + Math.floor(lastSweep.valeursLues.MOTOR_MAX_SPD * lastSweep.facteurVitesse) + ' km/h' : '') + '</div>'
+        : "");
+  }
+  function renderSweepTable(lignes) {
+    var tb = $("sweep-table").querySelector("tbody");
+    tb.innerHTML = "";
+    var filter = ($("sweep-search").value || "").toLowerCase();
+    var shown = 0, lu = 0;
+    for (var i = 0; i < lignes.length; i++) {
+      var l = lignes[i];
+      if (filter) {
+        var hay = (l.nom || "") + " " + l.index + " " + l.micro + " " + (l.section || "");
+        if (hay.toLowerCase().indexOf(filter) < 0) continue;
+      }
+      shown++;
+      if (l.statut === "lu") lu++;
+      var mod = CORE.write.cible(l.nom) ? "mod" : "";
+      var tr = document.createElement("tr");
+      if (mod) tr.className = "mod";
+      var valStr = l.statut === "lu" ? (l.valeur != null ? l.valeur : ("0x" + (l.nonSigne != null ? l.nonSigne.toString(16).toUpperCase() : ""))) : "";
+      var badge = l.statut === "lu" ? '<span class="badge lu">lu</span>' : '<span class="badge ' + (l.statut === "refuse" || l.statut === "incomprise" ? "err" : "warn") + '">' + l.statut + '</span>';
+      tr.innerHTML = '<td class="mono">' + l.index + '</td><td class="mono">' + l.micro + '</td><td>' + (l.nom ? '<b>' + l.nom + '</b>' : '<span class="dim">(table inconnue)</span>') + (l.note ? '<br><small class="warn">' + l.note + '</small>' : '') + '</td><td class="mono">' + l.type + '</td><td class="mono">' + valStr + '</td><td class="mono dim">' + (l.hex || "") + '</td><td>' + badge + '</td>';
+      tb.appendChild(tr);
+    }
+    $("sweep-summary").textContent = shown + " ligne(s) affichée(s) sur " + lignes.length + " — " + lu + " lue(s).";
+  }
+  async function sonder() {
+    if (!conn.device) { log("Non connecté", "err"); return; }
+    if (rec.on || monitor.actif) { log("Arrêter l'enregistrement avant de sonder.", "err"); return; }
+    log("=== SONDE DU CANAL ===", "info");
+    var c = kwpClient;
+    var o9 = await c.ouvrirSession("A9");
+    log("Session A9 : " + (o9 ? "ouverte (10 81 → 50 81)" : "ÉCHEC"));
+    var r9 = await c.lire("A9", CORE.params.INDEX_TABLE_UC);
+    log("A9 index 276 (TABLE_TYPE_uC) : " + r9.statut + " hex " + r9.hexa + (r9.rep && r9.rep.type === "enregistrement" ? " → " + r9.rep.octets.join(" ") : ""));
+    var o8 = await c.ouvrirSession("A8");
+    log("Session A8 : " + (o8 ? "ouverte" : "ÉCHEC"));
+    var r8 = await c.lire("A8", CORE.params.INDEX_TABLE_US);
+    log("A8 index 277 (TABLE_TYPE_uS) : " + r8.statut + " hex " + r8.hexa);
+    log("=== FIN SONDE ===", "info");
+  }
+
+  /* ------------------------- écriture ------------------------- */
+  function currentValue(index) {
+    if (!lastSweep) return null;
+    for (var i = 0; i < lastSweep.lignes.length; i++) {
+      var l = lastSweep.lignes[i];
+      if (l.index === index && l.micro === microDeIndex(index)) return l;
+    }
+    return null;
+  }
+  function microDeIndex(index) {
+    var p = CORE.params.BASE.get(index);
+    return p ? p.m : null;
+  }
+  function groupeDe(c) {
+    if (c.nom === "MAX_DC_CHG_CURRENT" || c.nom === "FCHG_CURRENT_GAIN") return "Charge rapide DC";
+    if (c.nom === "VSM_CONFIG_1") return "Configuration véhicule";
+    if (c.nom === "SPEED_ODO_FINALGEAR") return "Transmission";
+    if (c.nom.indexOf("MAP") === 0 && c.nom.indexOf("_PWR") > 0) return "Cartes de conduite — puissance";
+    if (c.nom.indexOf("MAP") === 0 && c.nom.indexOf("_TORQUE") > 0) return "Cartes de conduite — couple";
+    if (c.nom.indexOf("REGEN_MAP") === 0) return "Régénération";
+    if (c.nom.indexOf("SPEED_LIMIT") === 0) return "Bridages de vitesse";
+    return "Couple";
+  }
+  function renderWrites() {
+    var host = $("write-list"); host.innerHTML = "";
+    var groupes = {};
+    for (var i = 0; i < CORE.write.CIBLES.length; i++) {
+      var c = CORE.write.CIBLES[i];
+      var g = groupeDe(c);
+      if (!groupes[g]) groupes[g] = [];
+      groupes[g].push(c);
+    }
+    var keys = Object.keys(groupes);
+    for (var g = 0; g < keys.length; g++) {
+      var h = document.createElement("h3"); h.textContent = keys[g]; host.appendChild(h);
+      for (var j = 0; j < groupes[keys[g]].length; j++) host.appendChild(buildWriteCard(groupes[keys[g]][j]));
+    }
+  }
+  function buildWriteCard(c) {
+    var card = document.createElement("div");
+    card.className = "card write-card modifiable";
+    var cur = currentValue(c.index);
+    var curTxt = "— balayage requis —";
+    if (cur && cur.statut === "lu" && cur.nonSigne != null) curTxt = CORE.write.fmtUnite(c, cur.nonSigne);
+    else if (cur) curTxt = "statut " + cur.statut;
+
+    var inputHtml = "";
+    if (c.bits && c.bits.length) {
+      inputHtml = '<label><input type="checkbox" id="bit-' + c.nom + '"> ' + c.bits.map(function (b) { return b.libelle; }).join(", ") + '</label>';
+    } else if (c.dents) {
+      inputHtml = '<div class="row"><div style="flex:1"><label>Pignon avant (13–18)</label><input type="number" id="dents-av-' + c.nom + '" value="16"></div>' +
+                  '<div style="flex:1"><label>Couronne (38–52)</label><input type="number" id="dents-cr-' + c.nom + '" value="44"></div></div>';
+    } else {
+      inputHtml = '<input type="number" id="val-' + c.nom + '" placeholder="' + (c.mini != null ? c.mini + "…" + c.maxi : "valeur") + '">';
+    }
+    var warns = (c.avertissements || []).map(function (w) { return "<li>" + w + "</li>"; }).join("");
+    var bounds = c.mini != null ? "Bornes : " + c.mini + "…" + c.maxi + " (" + CORE.write.fmtUnite(c, c.mini) + " → " + CORE.write.fmtUnite(c, c.maxi) + ")" : "Valeur non bornée par un entier simple";
+    if (c.plafond_croise) bounds += " · plafonné par " + c.plafond_croise + (c.plafond_facteur !== 1 ? " (×" + c.plafond_facteur + ")" : "");
+    if (c.verification) bounds += '<br><span class="info">Contrôle après écriture : ' + c.verification + "</span>";
+
+    card.innerHTML =
+      '<h2>' + c.nom + ' <span class="dim mono">#' + c.index + '</span></h2>' +
+      '<div class="dim" style="font-size:12.5px">' + c.objet + '</div>' +
+      '<div class="spacer"></div>' +
+      '<div>Actuel : <b class="mono" id="cur-' + c.nom + '">' + curTxt + '</b></div>' +
+      '<div class="dim" style="font-size:12px">' + bounds + '</div>' +
+      '<div class="spacer"></div>' + inputHtml +
+      '<div class="spacer"></div>' +
+      '<div class="row"><input type="text" id="conf-' + c.nom + '" placeholder="tapez ECRIRE" style="max-width:160px">' +
+      '<button class="btn danger" data-write="' + c.nom + '">Écrire</button></div>' +
+      '<div class="spacer"></div><div class="mono" id="res-' + c.nom + '" style="font-size:12.5px"></div>' +
+      (warns ? '<details><summary>⚠️ ' + (c.avertissements || []).length + ' avertissement(s)</summary><ul>' + warns + '</ul></details>' : "");
+    return card;
+  }
+  function setWriteResult(nom, txt, cls) {
+    var el = $("res-" + nom); if (!el) return;
+    el.textContent = txt;
+    el.className = "mono " + (cls || "info");
+  }
+  function tableDeLaMoto(micro) {
+    var tt = micro === "A9" ? lastSweep.typeUc : lastSweep.typeUs;
+    var t = tt != null ? tryTablePour(tt) : null;
+    if (!t && lastSweep.typeUc != null && lastSweep.typeUs != null && lastSweep.typeUc === lastSweep.typeUs) t = tryTablePour(lastSweep.typeUc);
+    return t;
+  }
+  function peutContinuerEcriture() {
+    var g = evaluerGate();
+    var freshBlock = false;
+    for (var i = 0; i < g.controles.length; i++) if (g.controles[i].etat === "bloque") freshBlock = true;
+    if (freshBlock) return "préconditions non réunies : " + g.blocages.join(" ; ");
+    if (g.sur) return null;
+    if ($("chk-safety").checked) return null;
+    return "préconditions non réunies (télémétrie absente ou périmée) : cocher la case de confirmation d'arrêt dans l'encadré Écriture.";
+  }
+  async function demarrerEcriture(c) {
+    if (!conn.device) { setWriteResult(c.nom, "Non connecté.", "err"); return; }
+    if (rec.on || monitor.actif) { setWriteResult(c.nom, "Arrêter l'enregistrement avant d'écrire.", "err"); return; }
+    if (!lastSweep) { setWriteResult(c.nom, "⚠️ Balayage requis avant toute écriture.", "err"); return; }
+    var cur = currentValue(c.index);
+    if (!cur || cur.statut !== "lu" || cur.nonSigne == null) { setWriteResult(c.nom, "⚠️ La valeur actuelle de cet index n'a pas été lue — relancer le balayage.", "err"); return; }
+    var valeurAttendue = cur.nonSigne;
+    var demande;
+    if (c.bits && c.bits.length) demande = [c.bits[0].cle, $("bit-" + c.nom).checked];
+    else if (c.dents) {
+      var av = parseInt($("dents-av-" + c.nom).value, 10), cr = parseInt($("dents-cr-" + c.nom).value, 10);
+      if (!Number.isFinite(av) || !Number.isFinite(cr)) { setWriteResult(c.nom, "Dents invalides.", "err"); return; }
+      demande = (av << 8) | cr;
+    } else {
+      var v = parseInt($("val-" + c.nom).value, 10);
+      if (!Number.isFinite(v)) { setWriteResult(c.nom, "Valeur invalide.", "err"); return; }
+      demande = v;
+    }
+    var conf = $("conf-" + c.nom).value.trim();
+    if (conf !== "ECRIRE") { setWriteResult(c.nom, "Tapez ECRIRE pour confirmer.", "err"); return; }
+    var table = tableDeLaMoto(cur.micro);
+    if (!table) { setWriteResult(c.nom, "Table de la moto indisponible.", "err"); return; }
+    var res = CORE.write.planifier(c.nom, demande, valeurAttendue, table, lastSweep.verdict, lastSweep.valeursLues, lastSweep.facteurVitesse);
+    if (!res.ok) { setWriteResult(c.nom, res.raison + (res.remede ? " — " + res.remede : ""), "err"); return; }
+    var stop = peutContinuerEcriture();
+    if (stop) { setWriteResult(c.nom, stop, "err"); return; }
+    setWriteResult(c.nom, "Séquence en cours…", "info");
+    var resultat = await executerEcriture(res.plan, kwpClient, peutContinuerEcriture);
+    auditLog.push({ a: Date.now() / 1000, statut: resultat.statut, nom: c.nom, index: c.index, micro: res.plan.micro, attendue: valeurAttendue, nouvelle: res.plan.valeurNouvelle, octets: toHex(res.plan.octets), relu: resultat.relu, raison: resultat.raison || "", anomalie: resultat.anomalie || "", attentes: resultat.attentes || 0, journal: resultat.journal });
+    var resume = resumerResultat(resultat);
+    setWriteResult(c.nom, resume, resultat.statut === "ecrit" ? "ok" : (resultat.statut === "deja-a-jour" ? "info" : "err"));
+    log("Résultat " + c.nom + " : " + resume, resultat.statut === "ecrit" ? "info" : "err");
+    if (resultat.statut === "ecrit" && resultat.relu != null) {
+      cur.nonSigne = resultat.relu;
+      $("cur-" + c.nom).textContent = CORE.write.fmtUnite(c, resultat.relu);
+    }
+  }
+  async function executerEcriture(plan, client, peutContinuer) {
+    var j = [];
+    await client.attendreReposSecurite(plan.micro);
+    if (!(await client.assurerSession(plan.micro))) return { statut: "echec", etape: "session", raison: "impossible d'ouvrir une session", journal: j };
+    j.push("session ouverte sur " + plan.micro);
+    var r1 = await client.lire(plan.micro, plan.index);
+    if (r1.statut !== "lu" || !r1.rep || r1.rep.type !== "enregistrement") return { statut: "echec", etape: "lecture-avant", raison: "lecture préalable impossible (" + r1.statut + ")", journal: j };
+    var actuelle = bytesToUintBE(r1.rep.octets);
+    j.push("lecture avant : " + actuelle + " (hex " + r1.hexa + ")");
+    if (actuelle !== plan.valeurAttendue) {
+      if (actuelle === plan.valeurNouvelle) return { statut: "deja-a-jour", valeurReelle: actuelle, journal: j };
+      return { statut: "precondition-perimee", valeurReelle: actuelle, journal: j };
+    }
+    var stop0 = peutContinuer ? peutContinuer() : null;
+    if (stop0) return { statut: "echec", etape: "graine", raison: stop0, journal: j };
+    client.noterDemandeGraine(plan.micro);
+    var e1 = await client.echangerTrame(plan.micro, CORE.write.trameGraine(plan.micro));
+    if (e1.issue !== "reponse") return { statut: "echec", etape: "graine", raison: e1.issue + " : " + e1.raison, journal: j };
+    var g1 = CORE.write.decoderReponseSecurite(e1.charge);
+    if (g1[0] === "refus") {
+      var remede = g1[1].nrc === 0x36 ? ". Les tentatives ne se reconstituent qu'en COUPANT LA MOTO." : (g1[1].nrc === 0x37 ? " Attendre 3 s avant de redemander une graine." : "");
+      return { statut: "refuse", etape: "graine", raison: g1[1].texte + remede, journal: j };
+    }
+    if (g1[0] !== "graine") {
+      if (g1[0] === "deverrouille") return { statut: "echec", etape: "graine", raison: "le micro se déclare déjà déverrouillé — cette demande a probablement consommé une tentative", journal: j };
+      return { statut: "echec", etape: "graine", raison: String(g1[1]), journal: j };
+    }
+    var graine = g1[1];
+    j.push("graine 0x" + graine.toString(16).toUpperCase().padStart(8, "0"));
+    var cle = CORE.write.clePourGraine(graine);
+    var e2 = await client.echangerTrame(plan.micro, CORE.write.trameCle(plan.micro, cle));
+    if (e2.issue !== "reponse") return { statut: "echec", etape: "cle", raison: e2.issue + " : " + e2.raison, journal: j };
+    var g2 = CORE.write.decoderReponseSecurite(e2.charge);
+    if (g2[0] === "refus") return { statut: "refuse", etape: "cle", raison: g2[1].texte + " — une mauvaise clé consomme une tentative sur trois", journal: j };
+    if (g2[0] === "graine") return { statut: "echec", etape: "cle", raison: "le micro a répondu à la clé par une nouvelle graine — il n'est pas déverrouillé", journal: j };
+    if (g2[0] !== "deverrouille") return { statut: "echec", etape: "cle", raison: String(g2[1]), journal: j };
+    j.push("déverrouillé (clé 0x" + cle.toString(16).toUpperCase().padStart(8, "0") + ")");
+    var e3 = await client.echangerTrame(plan.micro, CORE.write.trameEcriture(plan.micro, plan));
+    var diagnostic = null;
+    if (e3.issue !== "reponse") diagnostic = e3.issue + " : " + e3.raison;
+    else {
+      var g3 = CORE.write.decoderReponseEcriture(e3.charge, plan.identifiant);
+      if (g3[0] === "refus") {
+        var note = g3[1].nrc === 0x33 ? " — déverrouillage périmé : la fenêtre de ~2 s était écoulée." : (g3[1].nrc === 0x31 ? " — le micro refuse CETTE valeur." : "");
+        diagnostic = g3[1].texte + note;
+      } else if (g3[0] === "attente") diagnostic = "le calculateur demandait encore du temps (0x78) — ce n'est PAS un refus";
+      else if (g3[0] !== "accepte") diagnostic = String(g3[1]);
+      else j.push("écriture acceptée");
+    }
+    if (diagnostic) { var jetees = await client.purger(); if (jetees) j.push("purge avant relecture : " + jetees + " trame(s)"); }
+    var r2 = await client.lire(plan.micro, plan.index);
+    if (r2.statut !== "lu" || !r2.rep || r2.rep.type !== "enregistrement") {
+      var motif = "relecture impossible (" + r2.statut + ") — l'état du paramètre est INCONNU";
+      if (diagnostic) motif = diagnostic + " ; et " + motif;
+      return { statut: "echec", etape: "relecture", raison: motif, journal: j };
+    }
+    var relu = bytesToUintBE(r2.rep.octets);
+    j.push("relecture : " + relu + " (hex " + r2.hexa + ")");
+    if (relu === plan.valeurNouvelle) {
+      if (diagnostic) j.push("⚠️ l'étape écriture a signalé « " + diagnostic + " », mais la relecture montre la valeur demandée : l'écriture A ABOUTI");
+      return { statut: "ecrit", relu: relu, hex: r2.hexa, anomalie: diagnostic || "", attentes: e3.attentes, journal: j };
+    }
+    if (relu === plan.valeurAttendue) return { statut: diagnostic ? "refuse" : "echec", etape: "ecriture", raison: (diagnostic || "aucune erreur signalée") + " — relecture : la valeur est INCHANGÉE, rien n'a été écrit", relu: relu, hex: r2.hexa, journal: j };
+    return { statut: "relecture-divergente", relu: relu, hex: r2.hexa, raison: diagnostic || "", journal: j };
+  }
+  function resumerResultat(r) {
+    if (r.statut === "ecrit") {
+      var s = "ÉCRIT et relu conforme." + (r.anomalie ? " ⚠️ L'étape écriture a signalé : " + r.anomalie + " — mais la relecture montre la valeur demandée. NE PAS RÉÉCRIRE." : "") +
+        " ⚠️ Paramètre de calibration : peut ne prendre effet qu'au prochain démarrage (reboot).";
+      return s;
+    }
+    if (r.statut === "deja-a-jour") return "RIEN À FAIRE — c'est DÉJÀ la valeur demandée (la moto contient " + r.valeurReelle + "). Ne pas réécrire.";
+    if (r.statut === "precondition-perimee") return "RIEN N'A ÉTÉ ÉCRIT — la moto contient " + r.valeurReelle + ", pas ce que tu regardais. Rebalayer puis recommencer.";
+    if (r.statut === "relecture-divergente") return "⚠️⚠️ LE MICRO A ACCEPTÉ MAIS LA RELECTURE DIT AUTRE CHOSE : la case contient " + r.relu + " (hex " + r.hex + ").";
+    if (r.statut === "refuse") return "REFUSÉ à l'étape « " + r.etape + " » : " + r.raison;
+    return "ÉCHEC à l'étape « " + r.etape + " » : " + r.raison;
+  }
+
+  /* ------------------------- profils ------------------------- */
+  CORE.params.BASE.forEach(function (p) { if (idxBase[p.n] == null) idxBase[p.n] = p.i; });
+  CORE.write.CIBLES.forEach(function (c) { if (c.plafond_croise) plafondsConnus[c.plafond_croise] = true; });
+  try { profiles = JSON.parse(localStorage.getItem("emce.profiles.v1") || "{}"); } catch (e) { profiles = {}; }
+
+  function sauverProfils() {
+    try { localStorage.setItem("emce.profiles.v1", JSON.stringify(profiles)); }
+    catch (e) { log("stockage local indisponible : profil non persisté", "warn"); }
+  }
+  function indexDeNom(nom) {
+    var c = CORE.write.cible(nom);
+    if (c) return c.index;
+    return idxBase[nom];
+  }
+  function rangEcriture(nom, index, demande, live) {
+    var c = CORE.write.cible(nom);
+    if (plafondsConnus[nom]) {
+      var actuel = live[index];
+      if (actuel == null) return 2;
+      return demande > actuel ? 0 : (demande < actuel ? 3 : 2);
+    }
+    return (c && c.plafond_croise) ? 1 : 2;
+  }
+  function simulerLot(plans, live) {
+    var etat = Object.assign({}, live);
+    for (var n = 0; n < plans.length; n++) {
+      var p = plans[n];
+      etat[p.index] = p.valeurNouvelle;
+      for (var i = 0; i < CORE.write.CIBLES.length; i++) {
+        var c = CORE.write.CIBLES[i];
+        if (!c.plafond_croise) continue;
+        var vc = etat[c.index], vp = etat[indexDeNom(c.plafond_croise)];
+        if (vc == null || vp == null) continue;
+        var facteur = (c.plafond_croise === "MOTOR_MAX_SPD" && lastSweep && lastSweep.facteurVitesse != null) ? lastSweep.facteurVitesse : c.plafond_facteur;
+        if (vc > vp * facteur) {
+          return "étape " + (n + 1) + " (" + p.cible.nom + " -> " + p.valeurNouvelle + ") : " + c.nom + " vaudrait " + vc + " alors que " + c.plafond_croise + " ne permet que " + (vp * facteur).toFixed(0) + ".";
+        }
+      }
+    }
+    return null;
+  }
+  function sauvegarderProfil() {
+    var nom = $("prof-name").value.trim();
+    if (!nom) { log("Donner un nom au profil.", "err"); return; }
+    if (!lastSweep) { log("⚠️ Balayage requis : le profil capture la valeur actuelle des 21 paramètres modifiables.", "err"); return; }
+    var params = {};
+    for (var i = 0; i < CORE.write.CIBLES.length; i++) {
+      var c = CORE.write.CIBLES[i];
+      var l = currentValue(c.index);
+      if (l && l.statut === "lu" && l.nonSigne != null) params[c.nom] = { index: c.index, nonSigne: l.nonSigne, hex: l.hex };
+    }
+    profiles[nom] = { at: Date.now(), params: params };
+    sauverProfils();
+    renderProfiles();
+    log("Profil « " + nom + " » enregistré (" + Object.keys(params).length + " paramètres).");
+  }
+  function renderProfiles() {
+    var host = $("profiles-list");
+    if (!host) return;
+    host.innerHTML = "";
+    var noms = Object.keys(profiles);
+    if (!noms.length) { host.innerHTML = '<div class="dim">Aucun profil enregistré. Faire un balayage puis « Sauvegarder le profil actuel ».</div>'; return; }
+    for (var i = 0; i < noms.length; i++) {
+      var nom = noms[i], p = profiles[nom];
+      var diff = 0;
+      if (lastSweep) {
+        for (var k in p.params) {
+          var c = CORE.write.cible(k);
+          if (c) { var l = currentValue(c.index); if (l && l.statut === "lu" && l.nonSigne != null && l.nonSigne !== p.params[k].nonSigne) diff++; }
+        }
+      }
+      var date = new Date(p.at).toLocaleString("fr-FR");
+      var d = document.createElement("div");
+      d.className = "card";
+      d.innerHTML = '<h3>' + nom + ' <span class="dim" style="font-weight:400">(' + Object.keys(p.params).length + ' params · ' + date + ' · ' + diff + ' différent(s) de l\'actuel)</span></h3>' +
+        '<div class="row">' +
+          '<button class="btn danger" data-prof-apply="' + i + '">Appliquer</button>' +
+          '<button class="btn ghost" data-prof-export="' + i + '">Exporter</button>' +
+          '<button class="btn ghost" data-prof-del="' + i + '">Supprimer</button>' +
+        '</div>';
+      host.appendChild(d);
+    }
+  }
+  function exporterProfil(nom) {
+    telecharger("profil-" + nom.replace(/[^a-z0-9_-]/gi, "_") + ".json", JSON.stringify({ name: nom, at: profiles[nom].at, params: profiles[nom].params }, null, 2));
+  }
+  function supprimerProfil(nom) {
+    delete profiles[nom];
+    sauverProfils();
+    renderProfiles();
+    log("Profil « " + nom + " » supprimé.");
+  }
+  function importerProfil(ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var obj = JSON.parse(rd.result);
+        var ajout = 0;
+        if (obj && obj.params) {
+          profiles[obj.name || ("import-" + Date.now())] = { at: Date.now(), params: obj.params };
+          ajout = 1;
+        } else if (obj && typeof obj === "object") {
+          for (var n in obj) { if (obj[n] && obj[n].params) { profiles[n] = obj[n]; ajout++; } }
+        }
+        sauverProfils(); renderProfiles();
+        log("Import : " + ajout + " profil(s).");
+      } catch (e) { log("Import invalide : " + e.message, "err"); }
+    };
+    rd.readAsText(f);
+    ev.target.value = "";
+  }
+  async function appliquerProfil(nom) {
+    var prof = profiles[nom];
+    if (!prof) return;
+    if (!conn.device) { log("Non connecté.", "err"); return; }
+    if (rec.on || monitor.actif) { log("Arrêter l'enregistrement avant d'appliquer un profil.", "err"); return; }
+    if (!lastSweep) { log("⚠️ Balayage requis avant d'appliquer un profil.", "err"); return; }
+    if ($("prof-confirm").value.trim() !== "ECRIRE") { log("Tapez ECRIRE pour appliquer un profil.", "err"); return; }
+
+    var live = {};
+    for (var i = 0; i < lastSweep.lignes.length; i++) {
+      var l = lastSweep.lignes[i];
+      if (l.statut === "lu" && l.nonSigne != null) live[l.index] = l.nonSigne;
+    }
+
+    var recevables = [], refuses = [];
+    for (var k = 0; k < CORE.write.CIBLES.length; k++) {
+      var c = CORE.write.CIBLES[k];
+      var p = prof.params[c.nom];
+      if (!p) continue;
+      var cur = live[c.index];
+      if (cur == null) { refuses.push(c.nom + " : valeur actuelle non lue"); continue; }
+      var table = tableDeLaMoto(microDeIndex(c.index));
+      if (!table) { refuses.push(c.nom + " : table de la moto indisponible"); continue; }
+      var demande, nouvelle;
+      if (c.bits && c.bits.length) {
+        var xor = (p.nonSigne ^ cur) & 0xFFFF;
+        var connus = 0;
+        for (var b = 0; b < c.bits.length; b++) connus |= c.bits[b].masque;
+        if (xor & ~connus) { refuses.push(c.nom + " : des bits hors de ceux qu'on sait écrire ont changé"); continue; }
+        if (xor === 0) continue;
+        var bit = null;
+        for (var b2 = 0; b2 < c.bits.length; b2++) { if (xor & c.bits[b2].masque) { bit = c.bits[b2]; break; } }
+        demande = [bit.cle, !!(p.nonSigne & bit.masque)];
+        nouvelle = demande[1] ? (cur | bit.masque) : (cur & ~bit.masque);
+        nouvelle &= 0xFFFF;
+      } else {
+        if (p.nonSigne === cur) continue;
+        demande = p.nonSigne;
+        nouvelle = p.nonSigne;
+      }
+      recevables.push({ c: c, demande: demande, cur: cur, table: table, nouvelle: nouvelle });
+    }
+
+    if (!recevables.length) {
+      log("Profil « " + nom + " » : rien à écrire." + (refuses.length ? " Refusés : " + refuses.join(" ; ") : ""), "info");
+      return;
+    }
+
+    recevables.sort(function (a, b) {
+      return rangEcriture(a.c.nom, a.c.index, a.nouvelle, live) - rangEcriture(b.c.nom, b.c.index, b.nouvelle, live);
+    });
+
+    var plans = [];
+    var lues = Object.assign({}, lastSweep.valeursLues);
+    for (var r = 0; r < recevables.length; r++) {
+      var rc = recevables[r];
+      var res = CORE.write.planifier(rc.c.nom, rc.demande, rc.cur, rc.table, lastSweep.verdict, lues, lastSweep.facteurVitesse);
+      if (!res.ok) { refuses.push(rc.c.nom + " : " + res.raison); continue; }
+      plans.push(res.plan);
+      lues[rc.c.nom] = res.plan.valeurNouvelle;
+    }
+
+    if (!plans.length) {
+      log("Profil « " + nom + " » : aucun plan recevable." + (refuses.length ? " Refusés : " + refuses.join(" ; ") : ""), "info");
+      return;
+    }
+
+    var faute = simulerLot(plans, live);
+    if (faute) { log("⚠️ Profil REFUSÉ : " + faute, "err"); return; }
+
+    var n = plans.length;
+    log("Profil « " + nom + " » : " + n + " écriture(s)" + (refuses.length ? ", " + refuses.length + " refusée(s) : " + refuses.join(" ; ") : "") + ". " + (n > 3 ? "⚠️ Plus de 3 déverrouillages : il faudra couper le contact en cours de lot." : "Budget SecurityAccess OK."), "info");
+
+    for (var w = 0; w < plans.length; w++) {
+      var plan = plans[w];
+      log("[" + (w + 1) + "/" + n + "] " + plan.description);
+      var stop = peutContinuerEcriture();
+      if (stop) { log("ARRÊT du lot : " + stop, "err"); break; }
+      var rr = await executerEcriture(plan, kwpClient, peutContinuerEcriture);
+      log("  → " + resumerResultat(rr), (rr.statut === "ecrit" || rr.statut === "deja-a-jour") ? "info" : "err");
+      auditLog.push({ a: Date.now() / 1000, statut: rr.statut, nom: plan.cible.nom, index: plan.index, micro: plan.micro, attendue: plan.valeurAttendue, nouvelle: plan.valeurNouvelle, octets: toHex(plan.octets), relu: rr.relu, raison: rr.raison || "", anomalie: rr.anomalie || "", attentes: rr.attentes || 0, journal: rr.journal });
+      if (rr.statut === "deja-a-jour") { live[plan.index] = rr.valeurReelle; lues[plan.cible.nom] = rr.valeurReelle; continue; }
+      if (rr.statut !== "ecrit") { log("ARRÊT du lot sur « " + rr.statut + " » (" + plan.cible.nom + "). " + (n - w - 1) + " paramètre(s) non traité(s).", "err"); break; }
+      live[plan.index] = rr.relu;
+      lues[plan.cible.nom] = rr.relu;
+    }
+    log("Profil terminé. Relancer le balayage pour rafraîchir les valeurs affichées.", "info");
+  }
+
+  /* ------------------------- export ------------------------- */
+  function telecharger(nom, contenu, type) {
+    var blob = new Blob([contenu], { type: type || "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = nom;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 500);
+  }
+
+  /* ------------------------- onglets & événements ------------------------- */
+  function initTabs() {
+    var nav = $("tabs");
+    nav.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("button[data-tab]");
+      if (!btn) return;
+      var tab = btn.getAttribute("data-tab");
+      var btns = nav.querySelectorAll("button");
+      for (var i = 0; i < btns.length; i++) btns[i].className = btns[i] === btn ? "active" : "";
+      var secs = document.querySelectorAll("main > section");
+      for (var j = 0; j < secs.length; j++) secs[j].className = secs[j].id === "sec-" + tab ? "active" : "";
+    });
+  }
+  function wireEvents() {
+    $("btn-connect").addEventListener("click", connecter);
+    $("btn-disconnect").addEventListener("click", deconnecter);
+    $("btn-sample").addEventListener("click", echantillonner);
+    $("btn-sweep").addEventListener("click", balayer);
+    $("btn-probe").addEventListener("click", sonder);
+    $("btn-sweep-stop").addEventListener("click", function () { sweepAbort = true; });
+    $("btn-clear-log").addEventListener("click", function () { $("log").innerHTML = ""; });
+    $("btn-export-audit").addEventListener("click", function () {
+      telecharger("audit-energica.json", JSON.stringify({ generated: new Date().toISOString(), entries: auditLog }, null, 2));
+    });
+    $("sweep-search").addEventListener("input", function () { if (lastSweep) renderSweepTable(lastSweep.lignes); });
+    $("chk-auto").addEventListener("change", function () {
+      if ($("chk-auto").checked) {
+        autoTimer = setInterval(function () { if (conn.device) echantillonner(); }, 5000);
+      } else { if (autoTimer) clearInterval(autoTimer); autoTimer = null; }
+    });
+    $("write-list").addEventListener("click", function (ev) {
+      var btn = ev.target.closest("button[data-write]");
+      if (!btn) return;
+      var c = CORE.write.cible(btn.getAttribute("data-write"));
+      if (c) demarrerEcriture(c);
+    });
+    $("btn-reset-pics").addEventListener("click", function () { pics = {}; renderTelemetry(); });
+    $("btn-rec-start").addEventListener("click", demarrerEnregistrement);
+    $("btn-rec-stop").addEventListener("click", arreterEnregistrement);
+    $("btn-rec-export").addEventListener("click", exporterEnregistrement);
+    $("btn-save-profile").addEventListener("click", sauvegarderProfil);
+    $("btn-import-profile").addEventListener("click", function () { $("prof-file").click(); });
+    $("prof-file").addEventListener("change", importerProfil);
+    $("profiles-list").addEventListener("click", function (ev) {
+      var noms = Object.keys(profiles);
+      var a = ev.target.closest("button[data-prof-apply]");
+      if (a) { appliquerProfil(noms[+a.getAttribute("data-prof-apply")]); return; }
+      var x = ev.target.closest("button[data-prof-export]");
+      if (x) { exporterProfil(noms[+x.getAttribute("data-prof-export")]); return; }
+      var d = ev.target.closest("button[data-prof-del]");
+      if (d) { supprimerProfil(noms[+d.getAttribute("data-prof-del")]); }
+    });
+  }
+
+  /* ------------------------- démarrage ------------------------- */
+  buildTelemetry();
+  renderWrites();
+  renderProfiles();
+  renderTelemetry();
+  initTabs();
+  wireEvents();
+  log("Prêt. Connecter l'OBDLink CX (onglet Connexion).");
+  log("Source des données : emce/params_data.py, emce/tables_data.py, emce/write.py — régénérées par tools/gen_web.py.");
+})();
+</script>
+</body>
+</html>
