@@ -748,9 +748,20 @@ small{color:var(--dim)}
 
   async function writeBytes(bytes) {
     if (!conn.rx) throw new Error("non connecté");
-    // ⚠️ Bluefy n'implémente PAS writeValueWithoutResponse (documenté côté cool-eva).
-    // On écrit donc TOUJOURS avec réponse, et on sélectionne une caractéristique `write`.
-    await conn.rx.writeValue(bytes);
+    // ⚠️ Bluefy n'implémente pas toujours writeValueWithoutResponse (documenté côté
+    // cool-eva). On tente writeValue (avec réponse) d'abord, puis on replie sur
+    // writeValueWithoutResponse si la caractéristique ne l'accepte pas ET que la
+    // méthode existe dans cette version de Bluefy.
+    try {
+      await conn.rx.writeValue(bytes);
+    } catch (e) {
+      if (typeof conn.rx.writeValueWithoutResponse === "function") {
+        log("writeValue non supporté, repli sur writeValueWithoutResponse", "warn");
+        await conn.rx.writeValueWithoutResponse(bytes);
+      } else {
+        throw e;
+      }
+    }
   }
   async function sendAT(cmd, timeoutMs) {
     transport.clear();
@@ -760,7 +771,10 @@ small{color:var(--dim)}
   }
   async function sendRaw(hexStr) {
     transport.clear();
-    await writeBytes(asciiBytes(hexStr + "\r"));
+    // ⚠️ Compact, SANS espaces : la trame CAN fait 8 octets = 16 caractères hex (17 avec
+    // le \r), sous les ~20 octets utiles de l'ATT MTU par défaut. Avec les espaces, 24
+    // octets dépassent et Bluefy/iOS répond « value's length is invalid » (CBATTErrorDomain 13).
+    await writeBytes(asciiBytes(hexStr.replace(/\s+/g, "") + "\r"));
   }
   function parseCanLine(line) {
     if (line == null) return null;
