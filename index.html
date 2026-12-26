@@ -748,19 +748,14 @@ small{color:var(--dim)}
 
   async function writeBytes(bytes) {
     if (!conn.rx) throw new Error("non connecté");
-    // ⚠️ Bluefy n'implémente pas toujours writeValueWithoutResponse (documenté côté
-    // cool-eva). On tente writeValue (avec réponse) d'abord, puis on replie sur
-    // writeValueWithoutResponse si la caractéristique ne l'accepte pas ET que la
-    // méthode existe dans cette version de Bluefy.
-    try {
+    // ⚠️ MESURÉ sur l'OBDLink CX via Bluefy : writeValue échoue (« value's length is
+    // invalid » / CBATTErrorDomain 13) alors que writeValueWithoutResponse passe
+    // (« no issues »). On préfère donc SANS réponse, et on ne replie sur writeValue
+    // que si la méthode sans réponse n'existe pas.
+    if (typeof conn.rx.writeValueWithoutResponse === "function") {
+      await conn.rx.writeValueWithoutResponse(bytes);
+    } else {
       await conn.rx.writeValue(bytes);
-    } catch (e) {
-      if (typeof conn.rx.writeValueWithoutResponse === "function") {
-        log("writeValue non supporté, repli sur writeValueWithoutResponse", "warn");
-        await conn.rx.writeValueWithoutResponse(bytes);
-      } else {
-        throw e;
-      }
     }
   }
   async function sendAT(cmd, timeoutMs) {
@@ -1086,12 +1081,12 @@ small{color:var(--dim)}
         for (var j = 0; j < chars.length; j++) if (chars[j].properties.notify && !txc) txc = chars[j];
         for (var k = 0; k < chars.length; k++) {
           if (chars[k] === txc) continue;
-          if (chars[k].properties.write) { rxc = chars[k]; break; }
+          if (chars[k].properties.writeWithoutResponse) { rxc = chars[k]; break; }
         }
         if (!rxc) {
           for (var m = 0; m < chars.length; m++) {
             if (chars[m] === txc) continue;
-            if (chars[m].properties.writeWithoutResponse) { rxc = chars[m]; break; }
+            if (chars[m].properties.write) { rxc = chars[m]; break; }
           }
         }
         if (txc && rxc) {
