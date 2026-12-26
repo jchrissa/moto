@@ -762,8 +762,8 @@ small{color:var(--dim)}
     transport.clear();
     await writeBytes(asciiBytes(cmd + "\r"));
     var lines = await transport.readPrompt(timeoutMs || 1600);
-    if (lines.length) log("AT " + cmd + " → " + lines.slice(0, 6).join(" | "), "rx");
-    else log("AT " + cmd + " → (aucune réponse)", "warn");
+    if (lines.length) log(cmd + " → " + lines.slice(0, 6).join(" | "), "rx");
+    else log(cmd + " → (aucune réponse)", "warn");
     return lines;
   }
   async function sendRaw(hexStr) {
@@ -1076,11 +1076,23 @@ small{color:var(--dim)}
       conn.server = server;
       var services = await server.getPrimaryServices();
       var best = null;
+      var inventaire = [];
       for (var i = 0; i < services.length; i++) {
         var svc = services[i];
         var chars = await svc.getCharacteristics();
         var txc = null, rxc = null;
-        for (var j = 0; j < chars.length; j++) if (chars[j].properties.notify && !txc) txc = chars[j];
+        for (var j = 0; j < chars.length; j++) {
+          var ch = chars[j];
+          var p = ch.properties;
+          var props = [];
+          if (p.read) props.push("read");
+          if (p.write) props.push("write");
+          if (p.writeWithoutResponse) props.push("wr");
+          if (p.notify) props.push("notify");
+          if (p.indicate) props.push("indicate");
+          inventaire.push(svc.uuid + " / " + ch.uuid + " [" + props.join(",") + "]");
+          if (p.notify && !txc) txc = ch;
+        }
         for (var k = 0; k < chars.length; k++) {
           if (chars[k] === txc) continue;
           if (chars[k].properties.writeWithoutResponse) { rxc = chars[k]; break; }
@@ -1097,9 +1109,11 @@ small{color:var(--dim)}
           if (isKnown) break;
         }
       }
-      if (!best) throw new Error("service UART non trouvé (aucune paire notify/écriture)");
+      log("Inventaire GATT (" + inventaire.length + " caractéristiques) :");
+      for (var inv = 0; inv < inventaire.length; inv++) log("  " + inventaire[inv]);
+      if (!best) throw new Error("service UART non trouvé — voir l'inventaire ci-dessus");
       conn.tx = best.tx; conn.rx = best.rx;
-      log("Service UART : " + best.svc.uuid);
+      log("Service UART choisi : " + best.svc.uuid + " (TX=" + best.tx.uuid + ", RX=" + best.rx.uuid + ")");
       conn.tx.addEventListener("characteristicvaluechanged", function (ev) {
         transport.onData(new Uint8Array(ev.target.value.buffer));
       });
